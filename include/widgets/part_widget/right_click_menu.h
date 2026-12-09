@@ -10,6 +10,7 @@
 #include <qtmetamacros.h>
 #include <qwidget.h>
 
+#include "geometry/mesh/mesh_boolean.h"
 #include "widgets/part_widget/model/part_meta_item.h"
 
 namespace ORNL {
@@ -47,11 +48,19 @@ class RightClickMenu : public QMenu {
     //! \brief Rebuilds the available parent choices for the current selection.
     void updateParentActions();
 
+    //! \brief Rebuilds subtraction targets for the selected models.
+    void updateBooleanActions();
+    void runBoolean(MeshBoolean::Operation operation, QSharedPointer<PartMetaItem> target);
+
     //! \brief actions to display
     QAction* m_info_action;
     QAction* m_switch_to_build_action;
     QAction* m_switch_to_clipper_action;
     QAction* m_switch_to_setting_action;
+    QAction* m_switch_to_reference_action;
+    QAction* m_show_model_action;
+    QAction* m_union_action;
+    QAction* m_boolean_status_action;
     QAction* m_lock_part_action;
     QAction* m_set_instances_action;
     QAction* m_reset_transformation_action;
@@ -69,6 +78,7 @@ class RightClickMenu : public QMenu {
     //! \brief Menu to hold transparency
     QMenu* m_transparency_menu;
     QMenu* m_parent_menu;
+    QMenu* m_subtract_menu;
 
     //! \brief Slider to transparency (must connect directly to widget not Action)
     QSlider* m_transparency_slider;

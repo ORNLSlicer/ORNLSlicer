@@ -260,6 +260,10 @@ PartObject::PartObject(BaseView* view, QSharedPointer<Part> p, ushort render_mod
             m_base_color     = Constants::Colors::kBlue;
             m_selected_color = Constants::Colors::kPurple;
             break;
+        case (MeshType::kReference):
+            m_base_color     = QColor(150, 150, 150);
+            m_selected_color = Constants::Colors::kYellow;
+            break;
     }
 
     m_color = m_base_color;
@@ -377,6 +381,7 @@ QSet<QSharedPointer<PartObject>> PartObject::select() {
 
     // Select children but give them a different highlighting.
     for (auto& cp : m_part_children) {
+        if (cp->hidden()) continue;
         ret.unite(cp->select());
         cp->m_color = Constants::Colors::kYellow;
         cp->m_color.setAlpha(cp->transparency());
@@ -405,7 +410,7 @@ void PartObject::unselect() {
     QSharedPointer<PartObject> p = this->parent().dynamicCast<PartObject>();
     if (!p.isNull()) {
         this->arrow()->hide();
-        m_axes_object->show();
+        m_axes_object->setHidden(hidden());
     }
 
     m_selected = false;
@@ -433,6 +438,10 @@ void PartObject::setMeshTypeColor(MeshType type) {
         case (MeshType::kSettings):
             m_base_color     = Constants::Colors::kBlue;
             m_selected_color = Constants::Colors::kPurple;
+            break;
+        case (MeshType::kReference):
+            m_base_color     = QColor(150, 150, 150);
+            m_selected_color = Constants::Colors::kYellow;
             break;
     }
 
