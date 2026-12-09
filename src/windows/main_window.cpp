@@ -526,13 +526,15 @@ void MainWindow::setupActions() {
     m_actions["sel_printer"] = {"Select Printer", ":/icons/3d_printer.png", false, QKeySequence(), nullptr};
     m_actions["load_model"]  = {"Load Model for Building", ":/icons/file_black.png", false, QKeySequence(tr("Ctrl+o")),
                                 nullptr};
-    m_actions["load_point_cloud"] = {"Load Point Cloud", ":/icons/file_cloud_black.png", false, QKeySequence(),
-                                     nullptr};
-    m_actions["last_session"]     = {"Restore Last Session", ":/icons/restore_session_black.png", false, QKeySequence(),
-                                     nullptr};
-    m_actions["slice"]            = {"Slice", ":/icons/layers_black.png", false, QKeySequence(tr("Ctrl+g")), nullptr};
-    m_actions["screenshot"]       = {"Take Screenshot", ":/icons/screenshot_black.png", false, QKeySequence(), nullptr};
-    m_actions["exit"]             = {"Exit", ":/icons/exit_black.png", false, QKeySequence(), nullptr};
+    m_actions["load_reference_model"] = {"Load Reference Model", ":/icons/model_ghosts_black.png", false,
+                                         QKeySequence(), nullptr};
+    m_actions["load_point_cloud"]     = {"Load Point Cloud", ":/icons/file_cloud_black.png", false, QKeySequence(),
+                                         nullptr};
+    m_actions["last_session"] = {"Restore Last Session", ":/icons/restore_session_black.png", false, QKeySequence(),
+                                 nullptr};
+    m_actions["slice"]        = {"Slice", ":/icons/layers_black.png", false, QKeySequence(tr("Ctrl+g")), nullptr};
+    m_actions["screenshot"]   = {"Take Screenshot", ":/icons/screenshot_black.png", false, QKeySequence(), nullptr};
+    m_actions["exit"]         = {"Exit", ":/icons/exit_black.png", false, QKeySequence(), nullptr};
 
     // Menu Edit
     m_actions["undo"]   = {"Undo", ":/icons/undo_black.png", false, QKeySequence(QKeySequence::Undo), nullptr};
@@ -636,6 +638,7 @@ void MainWindow::setupActions() {
     // File
     m_menu_file->addAction(m_actions["sel_printer"].action);
     m_menu_file->addAction(m_actions["load_model"].action);
+    m_menu_file->addAction(m_actions["load_reference_model"].action);
     m_menu_file->addAction(m_actions["load_point_cloud"].action);
     m_menu_file->addMenu(m_menu_recent_files);
     m_menu_file->addAction(m_actions["last_session"].action);
@@ -887,6 +890,8 @@ void MainWindow::setupEvents() {
     connect(m_actions["reset_camera"].action, &QAction::triggered, m_part_widget, &PartWidget::resetCamera);
 
     connect(m_actions["load_model"].action, &QAction::triggered, this, [this]() { loadModel(MeshType::kBuild); });
+    connect(m_actions["load_reference_model"].action, &QAction::triggered, this,
+            [this]() { loadModel(MeshType::kReference); });
     connect(m_actions["load_point_cloud"].action, &QAction::triggered, this, [this]() { loadPointCloud(); });
     connect(m_actions["slice"].action, &QAction::triggered, m_part_widget, &PartWidget::preSliceUpdate);
     connect(m_actions["exit"].action, &QAction::triggered, qApp, &QApplication::quit);
@@ -1064,6 +1069,8 @@ void MainWindow::setupEvents() {
     connect(m_part_widget->getPartMeta().get(), &PartMetaModel::transformUpdate, this,
             [this](QSharedPointer<PartMetaItem>) { this->markProjectModified(); });
     connect(m_part_widget->getPartMeta().get(), &PartMetaModel::nameUpdate, this,
+            [this](QSharedPointer<PartMetaItem>) { this->markProjectModified(); });
+    connect(m_part_widget->getPartMeta().get(), &PartMetaModel::visualUpdate, this,
             [this](QSharedPointer<PartMetaItem>) { this->markProjectModified(); });
 
     QSharedPointer<PartMetaModel> part_meta = m_part_widget->getPartMeta();
@@ -1454,6 +1461,10 @@ void MainWindow::loadModel(MeshType mt) {
     }
     else if (mt == MeshType::kSettings) {
         filepaths = QFileDialog::getOpenFileNames(nullptr, QObject::tr("Open model settings file"),
+                                                  CSM->getMostRecentModelLocation(), model_filter);
+    }
+    else if (mt == MeshType::kReference) {
+        filepaths = QFileDialog::getOpenFileNames(nullptr, QObject::tr("Open reference model file"),
                                                   CSM->getMostRecentModelLocation(), model_filter);
     }
     else {
@@ -1922,6 +1933,7 @@ void MainWindow::setLayerBarSettingFolder() {
 void MainWindow::setLock(bool lock) {
     m_actions["sel_printer"].action->setDisabled(lock);
     m_actions["load_model"].action->setDisabled(lock);
+    m_actions["load_reference_model"].action->setDisabled(lock);
     m_actions["load_point_cloud"].action->setDisabled(lock);
     m_actions["last_session"].action->setDisabled(lock);
     m_actions["slice"].action->setDisabled(lock);

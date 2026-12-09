@@ -364,6 +364,10 @@ void PlanarSlicer::processLaserScan(QSharedPointer<Part> part, QSharedPointer<Se
 
 void PlanarSlicer::processGlobalLayers(QVector<QSharedPointer<Part>> parts,
                                        const QSharedPointer<SettingsBase>& settings) {
+    if (parts.isEmpty()) {
+        m_global_layers.clear();
+        return;
+    }
     if (anythingDirty()) {
         // create global layers from all the part layers
         m_global_layers = LayerOrderOptimizer::populateSteps(settings, parts);

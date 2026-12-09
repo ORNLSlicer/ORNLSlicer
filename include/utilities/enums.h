@@ -22,7 +22,7 @@ namespace ORNL {
  * \enum MeshType
  * \brief the various types of meshes supported by ORNLSlicer
  */
-enum MeshType { kBuild, kClipping, kSettings, kSupport };
+enum MeshType { kBuild, kClipping, kSettings, kSupport, kReference };
 
 /*!
  * \enum MeshGeneratorType
@@ -36,7 +36,8 @@ enum MeshGeneratorType {
     kTriangularPyramid    = 4,
     kCylinder             = 5,
     kCone                 = 6,
-    kHexagonalPrism       = 7
+    kHexagonalPrism       = 7,
+    kBoolean              = 8
 };
 
 /*! \enum BuildVolumeType

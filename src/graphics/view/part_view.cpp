@@ -32,6 +32,7 @@
 
 #include "configs/settings_range.h"
 #include "graphics/graphics_object.h"
+#include "graphics/objects/arrow_object.h"
 #include "graphics/objects/axes_object.h"
 #include "graphics/objects/cube/plane_object.h"
 #include "graphics/objects/grid_object.h"
@@ -98,6 +99,7 @@ QList<QSharedPointer<Part>> PartView::floatingParts() {
     QVector3D printerFloor = m_printer->printerCenter();
 
     for (auto& gop : m_part_objects) {
+        if (gop->part()->getMeshType() == MeshType::kReference) continue;
         if (!MathUtils::glEquals(gop->minimum().z(), printerFloor.z())) { result.push_back(gop->part()); }
     }
 
@@ -108,7 +110,9 @@ QList<QSharedPointer<Part>> PartView::externalParts() {
     QList<QSharedPointer<PartObject>> ret = m_printer->externalParts();
     QList<QSharedPointer<Part>> result;
 
-    for (auto& gop : ret) { result.append(gop->part()); }
+    for (auto& gop : ret) {
+        if (gop->part()->getMeshType() != MeshType::kReference) result.append(gop->part());
+    }
 
     return result;
 }
@@ -947,11 +951,11 @@ void PartView::modelSelectionUpdate(QSharedPointer<PartMetaItem> pm) {
     QSharedPointer<PartObject> gop = pm->graphicsPart();
 
     // Update the selection.
-    if (pm->isSelected() && !m_selected_objects.contains(gop)) {
+    if (pm->isSelected() && pm->isVisible() && !m_selected_objects.contains(gop)) {
         m_selected_objects.insert(gop);
         m_selected_objects.subtract(gop->select());
     }
-    else if (!pm->isSelected() && m_selected_objects.contains(gop)) {
+    else if ((!pm->isSelected() || !pm->isVisible()) && m_selected_objects.contains(gop)) {
         gop->unselect();
         m_selected_objects.remove(gop);
     }
@@ -966,7 +970,8 @@ void PartView::modelAdditionUpdate(QSharedPointer<PartMetaItem> pm) {
     if (gop.isNull()) {
         gop = QSharedPointer<PartObject>::create(this, pm->part());
 
-        if (pm->transformation().isIdentity() && pm->part()->parent().isNull() && pm->part()->children().isEmpty()) {
+        if (pm->part()->rootMesh()->genType() != MeshGeneratorType::kBoolean && pm->transformation().isIdentity() &&
+            pm->part()->parent().isNull() && pm->part()->children().isEmpty()) {
             this->centerPart(gop);
             this->dropPart(gop);
 
@@ -988,6 +993,7 @@ void PartView::modelAdditionUpdate(QSharedPointer<PartMetaItem> pm) {
     m_part_objects.insert(gop);
 
     pm->setGraphicsPart(gop);
+    gop->setHidden(!pm->isVisible());
 
     // Sub object visibility.
     gop->setOverhangAngle(m_sb->setting<Angle>(PS::Support::kThresholdAngle));
@@ -1020,13 +1026,15 @@ void PartView::modelReloadUpdate(QSharedPointer<PartMetaItem> pm) {
     modelParentingUpdate(pm);
     updateSlicingGeometryPreview(gop);
 
-    m_selected_objects.insert(gop);
-    this->setCursor(QCursor(Qt::OpenHandCursor));
-    gop->select();
-    m_state.highlighted_part = gop;
+    if (pm->isVisible()) {
+        m_selected_objects.insert(gop);
+        this->setCursor(QCursor(Qt::OpenHandCursor));
+        gop->select();
+        m_state.highlighted_part = gop;
+    }
 
     this->blockModel();
-    m_model->lookupByGraphic(gop)->setSelected(true);
+    m_model->lookupByGraphic(gop)->setSelected(pm->isVisible());
     this->permitModel();
 
     this->update();
@@ -1112,10 +1120,19 @@ void PartView::modelTranformUpdate(QSharedPointer<PartMetaItem> pm) {
 void PartView::modelVisualUpdate(QSharedPointer<PartMetaItem> pm) {
     QSharedPointer<PartObject> gop = pm->graphicsPart();
 
-    gop->setTransparency(pm->transparency());
     gop->setMeshTypeColor(pm->meshType());
+    gop->setTransparency(pm->transparency());
     gop->setRenderMode(pm->renderMode());
     gop->setSolidWireFrameMode(pm->solidWireframeMode());
+    gop->setHidden(!pm->isVisible());
+    modelSelectionUpdate(pm);
+    if (!pm->isVisible()) {
+        if (!gop->arrow().isNull()) gop->arrow()->hide();
+        gop->axes()->hide();
+    }
+    updateSlicingGeometryPreview(gop);
+    updateLayerSettingsRangePlane();
+    postTransformCheck();
     this->update();
 }
 
@@ -1221,6 +1238,7 @@ QSharedPointer<PartObject> PartView::pickPart(const QPointF& mouse_ndc_pos,
     QSharedPointer<PartObject> picked_part;
 
     for (auto& gop : object_set) {
+        if (gop->hidden()) continue;
         float dist =
             PartPicker::pickDistance(this->projectionMatrix(), this->viewMatrix(), mouse_ndc_pos, gop->triangles());
 
@@ -1328,6 +1346,7 @@ bool PartView::pickMeasurementPoint(const QPointF& mouse_ndc_pos, QVector3D& poi
     QVector3D closest_point;
 
     for (auto& gop : m_part_objects) {
+        if (gop->hidden()) continue;
         auto pick        = PartPicker::pickDistanceTriangleAndIntersection(this->projectionMatrix(), this->viewMatrix(),
                                                                            mouse_ndc_pos, gop->triangles());
         const float dist = std::get<0>(pick);
@@ -1461,7 +1480,7 @@ void PartView::updateSlicingGeometryPreview(QSharedPointer<PartObject> gop) {
     gop->plane()->hide();
     if (!gop->slicingCylinder().isNull()) gop->slicingCylinder()->hide();
 
-    if (!m_state.planes_shown) return;
+    if (!m_state.planes_shown || gop->hidden() || gop->part()->getMeshType() == MeshType::kReference) return;
 
     const SlicingMode slicing_mode = static_cast<SlicingMode>(m_sb->setting<int>(PS::Slicing::kSlicingMode));
     switch (slicing_mode) {
@@ -1504,7 +1523,7 @@ void PartView::updateLayerSettingsRangePlane() {
     }
 
     QSharedPointer<PartObject> gop = findObject(m_state.layer_settings_range_part);
-    if (gop.isNull()) {
+    if (gop.isNull() || gop->hidden() || gop->part()->getMeshType() == MeshType::kReference) {
         this->update();
         return;
     }

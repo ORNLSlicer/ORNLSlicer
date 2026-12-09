@@ -44,6 +44,9 @@ void PartControlTreeItem::updateMeshType(MeshType type) {
         case (MeshType::kSettings):
             this->setIcon(0, QIcon(":/icons/gear.png"));
             break;
+        case (MeshType::kReference):
+            this->setIcon(0, QIcon(":/icons/eye_black.png"));
+            break;
     };
     updateToolTip();
 }
@@ -89,6 +92,10 @@ void PartControlTreeItem::updateToolTip() {
         case (MeshType::kSettings):
             tooltip.append("Settings Mesh");
             break;
+        case (MeshType::kReference):
+            tooltip.append("Reference Mesh\nVisible in the model and toolpath views; excluded from slicing.");
+            setText(1, "Not sliced");
+            break;
     };
 
     if (m_mesh_type == MeshType::kClipping || m_mesh_type == MeshType::kSettings) {
@@ -122,6 +129,8 @@ void PartControlTreeItem::updateToolTip() {
     if (!m_is_mesh_inside_volume) tooltip.append("\nThis model is outside the print volume.");
 
     if (m_is_mesh_floating) tooltip.append("\nThis model is floating.");
+
+    if (!m_part->isVisible()) tooltip.append("\nHidden in the model and toolpath views.");
 
     this->setToolTip(0, tooltip);
     this->setToolTip(1, tooltip);

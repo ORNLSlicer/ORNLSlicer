@@ -169,6 +169,8 @@ class GCodeView : public BaseView {
     //! \brief Handles mouse-drag camera rotation unless orthographic mode is active.
     //! \param mouse_ndc_pos Mouse position in normalized device coordinates.
     void handleRightMove(QPointF mouse_ndc_pos) override;
+    void handleRightClick(QPointF mouse_ndc_pos, QPointF global_pos) override;
+    void handleRightRelease(QPointF mouse_ndc_pos, QPointF global_pos) override;
 
     //! \brief Handles the following: Segment hover highlighting
     void handleMouseMove(QPointF mouse_ndc_pos) override;
@@ -180,13 +182,15 @@ class GCodeView : public BaseView {
     void handleWheelBackward(QPointF mouse_ndc_pos, float delta) override;
 
    private:
+    QPointF m_right_press_position;
+    bool m_right_dragged = false;
     //! \brief Enables hover tracking only when the visible segment count is small enough for interactive picking.
     void updateHoverTracking();
 
     //! \brief Removes ghosted part meshes from the G-code view.
     void clearGhosts();
 
-    //! \brief Rebuilds ghosted part meshes when ghost display is enabled.
+    //! \brief Rebuilds visible reference meshes and enabled model ghosts.
     void rebuildGhosts();
 
     //! \brief Removes the visible-range true-width overlay from the G-code object.

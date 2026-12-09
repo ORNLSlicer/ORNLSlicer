@@ -72,6 +72,14 @@ const QVector<MeshFace> MeshBase::originalFaces() {
     return m_faces_aligned;
 }
 
+const QVector<MeshVertex>& MeshBase::sourceVertices() const {
+    return m_vertices_original;
+}
+
+const QVector<MeshFace>& MeshBase::sourceFaces() const {
+    return m_faces_original;
+}
+
 void MeshBase::setTransformation(const QMatrix4x4& matrix) {
     QQuaternion rotation;
     if (isRotationalTransform(matrix, rotation)) {

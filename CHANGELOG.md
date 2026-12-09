@@ -9,6 +9,8 @@ Release versions follow the project's
 
 ### Added
 
+- Added reference models with persistent visibility in Object and G-Code views without generating toolpaths ([#396](https://github.com/ORNLSlicer/ORNLSlicer/issues/396)).
+- Added background model union and subtraction with progress, cancellation, undo/redo, and saved generated geometry; original models remain available as references ([#397](https://github.com/ORNLSlicer/ORNLSlicer/issues/397)).
 - Added a live Settings Overrides window to inspect, filter, navigate, copy, and export project part and layer overrides, with inherited values and inactive-feature explanations.
 - Added optional Arc Specialties weld schedule generation with collapsible regional forms for gas timing, startup, welding, and crater fill ([#350](https://github.com/ORNLSlicer/ORNLSlicer/pull/350)).
 - Added an optional prompt under Preferences > Settings to apply a selected settings file to all categories it contains; the preference is disabled by default.
