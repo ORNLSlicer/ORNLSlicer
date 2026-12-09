@@ -30,6 +30,8 @@ Release versions follow the project's
 
 ### Fixed
 
+- Fixed a crash when deselecting a disabled parented settings region, and preserved modifier activation when detaching settings and clipping meshes.
+
 - Fixed main-toolbar icon visibility in Dark Mode and distinguished unavailable commands when switching between Part View and G-Code View.
 - Fixed Linux model-loading and replacement dialogs hiding uppercase and mixed-case file extensions, and made model import handling consistent across extension casing.
 - Fixed ARC exports using the current generation checkbox instead of the completed slice's companion requirement; cached programs and individual layers now retain their slice-time decision ([#350](https://github.com/ORNLSlicer/ORNLSlicer/pull/350)).
