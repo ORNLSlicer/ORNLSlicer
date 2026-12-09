@@ -678,6 +678,28 @@ if(ORNLSLICER_BUILD_TESTS)
     target_link_libraries(${PROJECT_NAME}_part_hierarchy_ui_tests PRIVATE ${PROJECT_NAME}_obj)
     add_test(NAME part_hierarchy_ui_tests COMMAND ${PROJECT_NAME}_part_hierarchy_ui_tests)
 
+    foreach(test_name IN ITEMS reference_geometry_tests mesh_boolean_tests part_boolean_tests model_geometry_ui_tests
+                               reference_geometry_ui_tests boolean_operation_ui_tests boolean_fixture_tests)
+        add_executable(${PROJECT_NAME}_${test_name} tests/${test_name}.cpp)
+        target_include_directories(
+            ${PROJECT_NAME}_${test_name}
+            PRIVATE
+                ${CMAKE_CURRENT_LIST_DIR}/include
+                ${CMAKE_CURRENT_BINARY_DIR}/generated/include
+                ${ORNLSLICER_INCLUDE_DIRS}
+        )
+        target_link_libraries(${PROJECT_NAME}_${test_name} PRIVATE ${PROJECT_NAME}_obj)
+        if(test_name STREQUAL "boolean_fixture_tests")
+            add_test(NAME ${test_name} COMMAND ${PROJECT_NAME}_${test_name}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/boolean_mold)
+        else()
+            add_test(NAME ${test_name} COMMAND ${PROJECT_NAME}_${test_name})
+        endif()
+    endforeach()
+    set_tests_properties(reference_geometry_ui_tests PROPERTIES SKIP_RETURN_CODE 77)
+    set_tests_properties(boolean_operation_ui_tests PROPERTIES TIMEOUT 60)
+    set_tests_properties(boolean_fixture_tests mesh_boolean_tests PROPERTIES TIMEOUT 120)
+
     add_executable(${PROJECT_NAME}_part_modifier_scope_tests tests/part_modifier_scope_tests.cpp)
     target_include_directories(
         ${PROJECT_NAME}_part_modifier_scope_tests

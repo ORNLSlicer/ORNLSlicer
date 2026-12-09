@@ -224,6 +224,12 @@ QMenu* MainToolbar::buildAddMenu() {
     connect(settings_part_action, &QAction::triggered, this, [this]() { emit loadModel(MeshType::kSettings); });
     add_menu->addAction(settings_part_action);
 
+    auto* reference_part_action = new QAction("Load Reference Model", this);
+    reference_part_action->setIcon(QIcon(":/icons/model_ghosts_black.png"));
+    reference_part_action->setToolTip("Load geometry for placement and toolpath inspection without slicing it.");
+    connect(reference_part_action, &QAction::triggered, this, [this]() { emit loadModel(MeshType::kReference); });
+    add_menu->addAction(reference_part_action);
+
     return add_menu;
 }
 

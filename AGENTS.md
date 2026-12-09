@@ -204,3 +204,5 @@ When the user corrects your approach, append a one-line rule here before ending 
 - For CLI export checks, pass an output prefix without a suffix and verify the generated G-code is a non-empty regular file.
 - Preload archive entries before creating `.s2p` variants with Python; passing the source archive's `ZipInfo` objects to `writestr()` mutates their offsets.
 - Constrain support restoration to paths through the unsupported contact; preserve angle-classified organic branch seeds and keep negative test probes beyond restoration reach of joining contacts.
+- Re-read shared code blocks after delegated edits finish before applying integration changes.
+- Explain disabled boolean actions with the offending model and test selection through the actual context-menu event path.

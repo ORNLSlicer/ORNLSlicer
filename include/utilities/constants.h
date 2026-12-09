@@ -1097,12 +1097,14 @@ class Constants {
             static const std::string kName;
             static const std::string kParent;
             static const std::string kModifierEnabled;
+            static const std::string kVisible;
             static const std::string kAlignedTransform;
             static const std::string kSourceDims;
             static const std::string kTransform;
             static const std::string kTransforms;
             static const std::string kMeshType;
             static const std::string kGenType;
+            static const std::string kGeometry;
             static const std::string kOrgDims;
             static const std::string kFile;
             static const std::string kDir;

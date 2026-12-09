@@ -86,6 +86,8 @@ bool PartMetaItem::isSelected() {
 
 void PartMetaItem::setMeshType(MeshType mt) {
     m_part->setMeshType(mt);
+    m_part->rootMesh()->setType(mt);
+    if (mt == MeshType::kReference) m_part->clearSteps();
     m_type = mt;
 
     emit modified(PartMetaUpdateType::kVisualUpdate);
@@ -93,6 +95,15 @@ void PartMetaItem::setMeshType(MeshType mt) {
 
 MeshType PartMetaItem::meshType() {
     return m_type;
+}
+
+void PartMetaItem::setVisible(bool visible) {
+    m_part->setVisible(visible);
+    emit modified(PartMetaUpdateType::kVisualUpdate);
+}
+
+bool PartMetaItem::isVisible() const {
+    return m_part->isVisible();
 }
 
 void PartMetaItem::setTransparency(uint val) {

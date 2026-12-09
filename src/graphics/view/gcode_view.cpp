@@ -1,5 +1,6 @@
 #include "graphics/view/gcode_view.h"
 
+#include <QMenu>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -178,7 +179,7 @@ void GCodeView::addGCode(QVector<QVector<QSharedPointer<SegmentBase>>> gcode) {
     }
     updateHoverTracking();
 
-    if (m_state.showing_ghosts) { rebuildGhosts(); }
+    rebuildGhosts();
 
     this->update();
     updateSegmentInfoViewMatrix();
@@ -288,8 +289,11 @@ void GCodeView::rebuildGhosts() {
     clearGhosts();
 
     for (auto item : m_meta_model->items()) {
-        auto gop = QSharedPointer<PartObject>::create(this, item->part());
+        if (!item->isVisible() || (!m_state.showing_ghosts && item->meshType() != MeshType::kReference)) continue;
+        auto gop = QSharedPointer<PartObject>::create(this, item->part(), item->renderMode());
+        gop->setMeshTypeColor(item->meshType());
         gop->setTransparency(item->transparency());
+        gop->setSolidWireFrameMode(item->solidWireframeMode());
         gop->setTransformation(item->transformation());
         gop->translateAbsolute(QVector3D(item->translation().x(), item->translation().y(),
                                          item->translation().z() + m_printer->minimum().z()));
@@ -490,10 +494,48 @@ void GCodeView::handleMouseMove(QPointF mouse_ndc_pos) {
 }
 
 void GCodeView::handleRightMove(QPointF mouse_ndc_pos) {
+    if ((mouse_ndc_pos - m_right_press_position).manhattanLength() > 0.01) m_right_dragged = true;
     if (!m_state.ortho) {
         this->BaseView::handleRightMove(mouse_ndc_pos);
         updateSegmentInfoViewMatrix();
     }
+}
+
+void GCodeView::handleRightClick(QPointF mouse_ndc_pos, QPointF global_pos) {
+    m_right_press_position = mouse_ndc_pos;
+    m_right_dragged        = false;
+    BaseView::handleRightClick(mouse_ndc_pos, global_pos);
+}
+
+void GCodeView::handleRightRelease(QPointF mouse_ndc_pos, QPointF global_pos) {
+    BaseView::handleRightRelease(mouse_ndc_pos, global_pos);
+    if (m_right_dragged || (mouse_ndc_pos - m_right_press_position).manhattanLength() > 0.01 || m_meta_model.isNull())
+        return;
+    QMenu menu(this);
+    const auto add_visibility = [](QMenu* parent, const QString& label, QSharedPointer<PartMetaItem> item) {
+        auto* action = parent->addAction(label);
+        action->setCheckable(true);
+        action->setChecked(item->isVisible());
+        QObject::connect(action, &QAction::triggered, parent, [item](bool visible) { item->setVisible(visible); });
+    };
+    QSharedPointer<PartMetaItem> picked;
+    float nearest = Constants::Limits::Maximums::kMaxFloat;
+    for (auto it = m_ghosted_parts.cbegin(); it != m_ghosted_parts.cend(); ++it) {
+        const float distance = PartPicker::pickDistance(projectionMatrix(), viewMatrix(), mouse_ndc_pos,
+                                                        it.value()->triangles(), m_state.ortho);
+        if (distance < nearest) {
+            nearest = distance;
+            picked  = it.key();
+        }
+    }
+    if (!picked.isNull()) {
+        add_visibility(&menu, "Show Model", picked);
+        menu.addSeparator();
+    }
+    auto* models = menu.addMenu("Model Visibility");
+    for (const auto& item : m_meta_model->items()) add_visibility(models, item->part()->name(), item);
+    if (models->actions().isEmpty()) return;
+    menu.exec(global_pos.toPoint());
 }
 
 void GCodeView::handleWheelForward(QPointF mouse_ndc_pos, float delta) {
@@ -754,24 +796,41 @@ void GCodeView::clear() {
 void GCodeView::setMeta(QSharedPointer<PartMetaModel> meta) {
     m_meta_model = meta;
 
-    // Setup hook for transparency
     connect(m_meta_model.get(), &PartMetaModel::visualUpdate, this, [this](QSharedPointer<PartMetaItem> pm) {
-        if (m_ghosted_parts.contains(pm)) {
-            m_ghosted_parts[pm]->setTransparency(pm->transparency());
-            update();
+        if (m_gcode_object.isNull()) return;
+        const bool visible = pm->isVisible() && (m_state.showing_ghosts || pm->meshType() == MeshType::kReference);
+        if (visible != m_ghosted_parts.contains(pm)) { rebuildGhosts(); }
+        else if (visible) {
+            const auto ghost = m_ghosted_parts[pm];
+            ghost->setMeshTypeColor(pm->meshType());
+            ghost->setTransparency(pm->transparency());
+            ghost->setRenderMode(pm->renderMode());
+            ghost->setSolidWireFrameMode(pm->solidWireframeMode());
         }
+        update();
     });
+    const auto rebuild = [this](QSharedPointer<PartMetaItem>) {
+        if (!m_gcode_object.isNull()) rebuildGhosts();
+        update();
+    };
+    connect(m_meta_model.get(), &PartMetaModel::itemAddedUpdate, this, rebuild);
+    connect(m_meta_model.get(), &PartMetaModel::itemRemovedUpdate, this, rebuild);
+    connect(m_meta_model.get(), &PartMetaModel::itemReloadUpdate, this, rebuild);
+    connect(m_meta_model.get(), &PartMetaModel::transformUpdate, this, [this](QSharedPointer<PartMetaItem>) {
+        for (auto it = m_ghosted_parts.cbegin(); it != m_ghosted_parts.cend(); ++it) {
+            const auto item = it.key();
+            it.value()->setTransformation(item->transformation());
+            it.value()->translateAbsolute(QVector3D(item->translation().x(), item->translation().y(),
+                                                    item->translation().z() + m_printer->minimum().z()));
+        }
+        update();
+    });
+    connect(m_meta_model.get(), &PartMetaModel::parentingUpdate, this, rebuild);
 }
 
 void GCodeView::showGhosts(bool show) {
     m_state.showing_ghosts = show;
-    if (show && m_ghosted_parts.isEmpty()) { rebuildGhosts(); }
-
-    for (auto ghost : m_ghosted_parts) {
-        if (show) { ghost->show(); }
-        else
-            ghost->hide();
-    }
+    if (!m_gcode_object.isNull()) rebuildGhosts();
 
     this->update();
 }

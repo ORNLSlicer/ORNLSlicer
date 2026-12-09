@@ -452,6 +452,7 @@ fifojson SessionManager::partsJson() const {
         part_json[Constants::Settings::Session::kFile]             = curr_part->rootMesh()->path().split("/").back();
         part_json[Constants::Settings::Session::kMeshType]         = static_cast<int>(curr_part->rootMesh()->type());
         part_json[Constants::Settings::Session::kModifierEnabled]  = curr_part->modifierEnabled();
+        part_json[Constants::Settings::Session::kVisible]          = curr_part->isVisible();
         part_json[Constants::Settings::Session::kGenType]          = static_cast<int>(curr_part->rootMesh()->genType());
         part_json[Constants::Settings::Session::kOrgDims]["x"]     = curr_part->rootMesh()->originalDimensions().x;
         part_json[Constants::Settings::Session::kOrgDims]["y"]     = curr_part->rootMesh()->originalDimensions().y;
@@ -463,6 +464,15 @@ fifojson SessionManager::partsJson() const {
         part_json[Constants::Settings::Session::kSourceDims]["x"]  = source_dims.x;
         part_json[Constants::Settings::Session::kSourceDims]["y"]  = source_dims.y;
         part_json[Constants::Settings::Session::kSourceDims]["z"]  = source_dims.z;
+        if (curr_part->rootMesh()->genType() == MeshGeneratorType::kBoolean) {
+            auto& geometry       = part_json[Constants::Settings::Session::kGeometry];
+            geometry["vertices"] = fifojson::array();
+            geometry["faces"]    = fifojson::array();
+            for (const auto& vertex : curr_part->rootMesh()->sourceVertices())
+                geometry["vertices"].push_back(vertex.location);
+            for (const auto& face : curr_part->rootMesh()->sourceFaces())
+                geometry["faces"].push_back({face.vertex_index[0], face.vertex_index[1], face.vertex_index[2]});
+        }
         if (!curr_part->parent().isNull()) {
             part_json[Constants::Settings::Session::kParent] = curr_part->parent()->name();
         }
@@ -510,12 +520,30 @@ bool SessionManager::loadPartsJson(fifojson j) {
             mesh->setName(name);
             auto part = QSharedPointer<Part>::create(mesh, QString(), mesh_type);
             part->setModifierEnabled(it.value().value(Constants::Settings::Session::kModifierEnabled, true));
+            part->setVisible(it.value().value(Constants::Settings::Session::kVisible, true));
             addPart(part, false);
             if (!loaded_parts.contains(name)) loaded_parts[name] = part;
             loaded_objects.append(part);
         };
 
         switch (gen_type) {
+            case kBoolean: {
+                const auto& geometry = it.value()[Constants::Settings::Session::kGeometry];
+                QVector<MeshVertex> vertices;
+                QVector<MeshFace> faces;
+                for (const auto& location : geometry["vertices"])
+                    vertices.append(MeshVertex(location.get<QVector3D>()));
+                for (const auto& triangle : geometry["faces"]) {
+                    MeshFace face;
+                    for (int i = 0; i < 3; ++i) face.vertex_index[i] = triangle[i].get<int>();
+                    faces.append(face);
+                }
+                auto mesh =
+                    QSharedPointer<ClosedMesh>::create(ClosedMesh::PolyhedronFromVerticesAndFaces(vertices, faces));
+                mesh->setGenType(MeshGeneratorType::kBoolean);
+                add_loaded_part(mesh);
+                break;
+            }
             case kNone:  // Not generated, so load from file
             {
                 QString filename = QString::fromStdString(it.value()[Constants::Settings::Session::kFile]);
