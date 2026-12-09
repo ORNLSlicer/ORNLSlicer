@@ -243,7 +243,8 @@ void LayerBar::changePart(QSharedPointer<PartMetaItem> item) {
     }
 
     // Select part settings
-    if (item != nullptr && item->meshType() != MeshType::kClipping && item->isSelected()) {
+    if (item != nullptr && item->meshType() != MeshType::kClipping && item->meshType() != MeshType::kReference &&
+        item->isSelected()) {
         // Set selected settings to be part
         QList<QSharedPointer<SettingsBase>> ranges;
         ranges.append(item->part()->getSb());
@@ -289,7 +290,8 @@ bool LayerBar::selectSettingsTarget(const QUuid& part_id, int low, int high) {
             break;
         }
     }
-    if (target.isNull() || target->meshType() == MeshType::kClipping) return false;
+    if (target.isNull() || target->meshType() == MeshType::kClipping || target->meshType() == MeshType::kReference)
+        return false;
     const bool layer = low >= 0;
     if (layer && (target->meshType() != MeshType::kBuild || target->part()->getSettingsRange(low, high).isNull()))
         return false;

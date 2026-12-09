@@ -232,6 +232,7 @@ QString GCodeLoader::additionalExportComments() {
     QVector3D translationMin;
     int index = 0;
     for (QSharedPointer<Part> part : CSM->parts()) {
+        if (part->getMeshType() == MeshType::kReference) continue;
         auto transformation = part->rootMesh()->transformation();
         QVector3D translation, scale;
         QQuaternion rotation;

@@ -50,6 +50,7 @@ Part::Part(const QSharedPointer<Part>& p) {
     m_file_name        = p->m_file_name;
     m_mesh_type        = p->m_mesh_type;
     m_modifier_enabled = p->m_modifier_enabled;
+    m_visible          = p->m_visible;
 
     m_sb = QSharedPointer<SettingsBase>::create(*p->getSb());
 

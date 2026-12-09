@@ -60,7 +60,7 @@ void TraditionalAST::doSlice() {
 
     // For every selected step in every part, add the step to the queue.
     for (QSharedPointer<Part> part : CSM->parts()) {
-        if (part->rootMesh()->type() == MeshType::kClipping)  // Skip parts that were used for clipping
+        if (part->rootMesh()->type() == MeshType::kClipping || part->rootMesh()->type() == MeshType::kReference)
             continue;
 
         QList<QSharedPointer<Step>> allSteps = part->steps();
