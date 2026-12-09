@@ -309,15 +309,16 @@ bool PartMetaModel::reparentItems(QList<QSharedPointer<PartMetaItem>> items, QSh
             if (items.contains(ancestor)) ancestor_selected = true;
         }
         if (ancestor_selected) continue;
-        if ((item->parent() != parent || !item->part()->modifierEnabled()) && !changed.contains(item))
+        if ((item->parent() != parent || (!parent.isNull() && !item->part()->modifierEnabled())) &&
+            !changed.contains(item))
             changed.append(item);
     }
     if (changed.isEmpty()) return true;
     auto before = hierarchyState(changed);
     auto after  = before;
     for (auto& state : after) {
-        state.parent  = parent;
-        state.enabled = true;
+        state.parent = parent;
+        if (!parent.isNull()) state.enabled = true;
     }
     changeHierarchy(parent.isNull() ? "Detach objects" : "Assign parent", before, after);
     return true;

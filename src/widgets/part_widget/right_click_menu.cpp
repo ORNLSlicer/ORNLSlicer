@@ -149,7 +149,7 @@ void RightClickMenu::setupActions() {
     m_delete_keep_children_action->setToolTip(
         "Keep children in place; modifiers whose target changes become inactive.");
     m_detach_action->setToolTip(
-        "Keep the current position. Detached clipping/settings meshes apply to all build objects.");
+        "Keep the current position. Enabled detached clipping/settings meshes apply to all build objects.");
     m_enable_modifier_action->setToolTip("Enable modifiers for their parent, or all build objects when unparented.");
 
     m_info_action->setIcon(QIcon(":/icons/info.png"));
