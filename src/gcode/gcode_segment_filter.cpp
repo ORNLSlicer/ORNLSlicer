@@ -36,7 +36,6 @@ struct SegmentFootprint {
     QSharedPointer<SegmentBase> segment;
     PolygonList footprint;
     Distance bead_width;
-    bool in_closed_loop = false;
 };
 
 struct LayerFootprints {
@@ -123,28 +122,6 @@ bool isSkeletonSegment(const QSharedPointer<SegmentBase>& segment) {
 
 bool isInteriorFillSegment(const QSharedPointer<SegmentBase>& segment) {
     return isInfillOrSkinSegment(segment) || isSkeletonSegment(segment);
-}
-
-void markClosedLoopSegments(QVector<SegmentFootprint>& segments) {
-    int group_start = 0;
-    for (int i = 1; i <= segments.size(); ++i) {
-        if (i == segments.size() || !pointsConnected(segments[i - 1].segment->end(), segments[i].segment->start())) {
-            const int count = i - group_start;
-            bool has_curve  = false;
-            for (int j = group_start; j < i; ++j) {
-                if (dynamic_cast<ArcSegment*>(segments[j].segment.data()) != nullptr ||
-                    dynamic_cast<BezierSegment*>(segments[j].segment.data()) != nullptr) {
-                    has_curve = true;
-                    break;
-                }
-            }
-            if ((count >= 3 || (count >= 1 && has_curve)) &&
-                pointsConnected(segments[i - 1].segment->end(), segments[group_start].segment->start())) {
-                for (int j = group_start; j < i; ++j) { segments[j].in_closed_loop = true; }
-            }
-            group_start = i;
-        }
-    }
 }
 
 QVector3D scaledPoint(const Point& point, double scale) {
@@ -393,8 +370,6 @@ QVector<LayerFootprints> buildLayerFootprints(const QVector<QVector<QSharedPoint
             layer.max_bead_width  = max_bead_width();
             layer.has_printable   = true;
         }
-
-        markClosedLoopSegments(layer.segments);
 
         const PolygonList closed_walls   = closeCoverage(wall_coverage, max_bead_width);
         layer.wall_enclosed              = closed_walls;
