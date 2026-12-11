@@ -70,25 +70,6 @@ QVector3D normalFor(const ORNL::AsPrintedModelExporter::Triangle& triangle) {
     return normal;
 }
 
-QSharedPointer<ORNL::SegmentBase> makeLineSegment(ORNL::SegmentDisplayType type, uint line_number,
-                                                  float y_offset = 0.0f, bool deposition_active = true);
-
-QSharedPointer<ORNL::SegmentBase> makeArcSegment(const ORNL::Point& start, const ORNL::Point& end,
-                                                 const ORNL::Point& center, uint line_number,
-                                                 bool deposition_active = true);
-QSharedPointer<ORNL::SegmentBase> makeTaggedLineSegment(const QString& comment, uint line_number,
-                                                        float y_offset = 0.0f);
-QSharedPointer<ORNL::SegmentBase> makeTaggedLineSegment(const ORNL::Point& start, const ORNL::Point& end,
-                                                        const QString& comment, uint line_number);
-QSharedPointer<ORNL::SegmentBase> makeTaggedSegment(const ORNL::Point& start, const ORNL::Point& end,
-                                                    const QString& comment, uint line_number);
-QVector<QSharedPointer<ORNL::SegmentBase>> makeSquareLoop(float min_x, float min_y, float max_x, float max_y,
-                                                          const QString& comment, uint first_line_number);
-QVector<QSharedPointer<ORNL::SegmentBase>> makeTaggedSquare(const QString& comment, uint first_line_number,
-                                                            float min_xy = 0.0f, float max_xy = kLength);
-QVector<QSharedPointer<ORNL::SegmentBase>> makeTaggedLoop(const QVector<ORNL::Point>& points, const QString& comment,
-                                                          uint first_line_number);
-
 QSharedPointer<ORNL::SegmentBase> makeLineSegment(const ORNL::Point& start, const ORNL::Point& end, uint line_number,
                                                   ORNL::SegmentDisplayType type = ORNL::SegmentDisplayType::kLine,
                                                   bool deposition_active        = true) {
@@ -100,14 +81,15 @@ QSharedPointer<ORNL::SegmentBase> makeLineSegment(const ORNL::Point& start, cons
     return segment;
 }
 
-QSharedPointer<ORNL::SegmentBase> makeLineSegment(ORNL::SegmentDisplayType type, uint line_number, float y_offset,
-                                                  bool deposition_active) {
+QSharedPointer<ORNL::SegmentBase> makeLineSegment(ORNL::SegmentDisplayType type, uint line_number,
+                                                  float y_offset = 0.0f, bool deposition_active = true) {
     return makeLineSegment(pointFromMm(0.0f, y_offset), pointFromMm(kLength, y_offset), line_number, type,
                            deposition_active);
 }
 
 QSharedPointer<ORNL::SegmentBase> makeArcSegment(const ORNL::Point& start, const ORNL::Point& end,
-                                                 const ORNL::Point& center, uint line_number, bool deposition_active) {
+                                                 const ORNL::Point& center, uint line_number,
+                                                 bool deposition_active = true) {
     const float scale = ORNL::Constants::OpenGL::kObjectToView;
     auto segment      = QSharedPointer<ORNL::ArcSegment>::create(start * scale, end * scale, center * scale, true);
     segment->setDisplayInfo(kWidth * ORNL::mm() * scale, start.distance(end)() * scale, kHeight * ORNL::mm() * scale,
@@ -116,7 +98,8 @@ QSharedPointer<ORNL::SegmentBase> makeArcSegment(const ORNL::Point& start, const
     return segment;
 }
 
-QSharedPointer<ORNL::SegmentBase> makeTaggedLineSegment(const QString& comment, uint line_number, float y_offset) {
+QSharedPointer<ORNL::SegmentBase> makeTaggedLineSegment(const QString& comment, uint line_number,
+                                                        float y_offset = 0.0f) {
     QSharedPointer<ORNL::SegmentBase> segment = makeLineSegment(ORNL::SegmentDisplayType::kLine, line_number, y_offset);
     segment->m_segment_info_meta.type         = comment;
     return segment;
@@ -128,11 +111,6 @@ QSharedPointer<ORNL::SegmentBase> makeTaggedLineSegment(const ORNL::Point& start
         makeLineSegment(start, end, line_number, ORNL::SegmentDisplayType::kLine);
     segment->m_segment_info_meta.type = comment;
     return segment;
-}
-
-QSharedPointer<ORNL::SegmentBase> makeTaggedSegment(const ORNL::Point& start, const ORNL::Point& end,
-                                                    const QString& comment, uint line_number) {
-    return makeTaggedLineSegment(start, end, comment, line_number);
 }
 
 QVector<QSharedPointer<ORNL::SegmentBase>> makeSquareLoop(float min_x, float min_y, float max_x, float max_y,
@@ -149,16 +127,8 @@ QVector<QSharedPointer<ORNL::SegmentBase>> makeSquareLoop(float min_x, float min
 }
 
 QVector<QSharedPointer<ORNL::SegmentBase>> makeTaggedSquare(const QString& comment, uint first_line_number,
-                                                            float min_xy, float max_xy) {
-    const ORNL::Point bottom_left  = pointFromMm(min_xy, min_xy);
-    const ORNL::Point bottom_right = pointFromMm(max_xy, min_xy);
-    const ORNL::Point top_right    = pointFromMm(max_xy, max_xy);
-    const ORNL::Point top_left     = pointFromMm(min_xy, max_xy);
-
-    return {makeTaggedLineSegment(bottom_left, bottom_right, comment, first_line_number),
-            makeTaggedLineSegment(bottom_right, top_right, comment, first_line_number + 1),
-            makeTaggedLineSegment(top_right, top_left, comment, first_line_number + 2),
-            makeTaggedLineSegment(top_left, bottom_left, comment, first_line_number + 3)};
+                                                            float min_xy = 0.0f, float max_xy = kLength) {
+    return makeSquareLoop(min_xy, min_xy, max_xy, max_xy, comment, first_line_number);
 }
 
 QVector<QSharedPointer<ORNL::SegmentBase>> makeTaggedSquareYZ(const QString& comment, uint first_line_number, float x,
@@ -559,7 +529,7 @@ int main(int argc, char* argv[]) {
             makeSquareLoop(0.0f, 0.0f, 12.0f, 12.0f, ORNL::Constants::RegionTypeStrings::kPerimeter, base_line);
         QVector<QSharedPointer<ORNL::SegmentBase>> inner_inset =
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 4);
-        QSharedPointer<ORNL::SegmentBase> skin_line = makeTaggedSegment(
+        QSharedPointer<ORNL::SegmentBase> skin_line = makeTaggedLineSegment(
             pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f), ORNL::Constants::RegionTypeStrings::kSkin, base_line + 8);
         if (layer_index == 0) { bottom_skin_segment = skin_line; }
         else if (layer_index == 1) { middle_skin_segment = skin_line; }
@@ -599,11 +569,11 @@ int main(int argc, char* argv[]) {
         QVector<QSharedPointer<ORNL::SegmentBase>> inner_inset =
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 4);
         QSharedPointer<ORNL::SegmentBase> internal_skeleton =
-            makeTaggedSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
-                              ORNL::Constants::RegionTypeStrings::kSkeleton, base_line + 8);
+            makeTaggedLineSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
+                                  ORNL::Constants::RegionTypeStrings::kSkeleton, base_line + 8);
         QSharedPointer<ORNL::SegmentBase> external_skeleton_fin =
-            makeTaggedSegment(pointFromMm(20.0f, 2.0f), pointFromMm(20.0f, 10.0f),
-                              ORNL::Constants::RegionTypeStrings::kSkeleton, base_line + 9);
+            makeTaggedLineSegment(pointFromMm(20.0f, 2.0f), pointFromMm(20.0f, 10.0f),
+                                  ORNL::Constants::RegionTypeStrings::kSkeleton, base_line + 9);
         if (layer_index == 1) {
             middle_internal_skeleton_bead = internal_skeleton;
             middle_external_skeleton_fin  = external_skeleton_fin;
@@ -628,15 +598,15 @@ int main(int argc, char* argv[]) {
     for (int layer_index = 0; layer_index < 3; ++layer_index) {
         const uint base_line                                         = static_cast<uint>(500 + layer_index * 16);
         QVector<QSharedPointer<ORNL::SegmentBase>> gapped_outer_wall = {
-            makeTaggedSegment(pointFromMm(0.0f, 0.0f), pointFromMm(12.0f, 0.0f),
-                              ORNL::Constants::RegionTypeStrings::kPerimeter, base_line),
-            makeTaggedSegment(pointFromMm(12.0f, 0.0f), pointFromMm(12.0f, 12.0f),
-                              ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 1),
-            makeTaggedSegment(pointFromMm(12.0f, 12.0f), pointFromMm(0.0f, 12.0f),
-                              ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 2),
-            makeTaggedSegment(pointFromMm(0.0f, 12.0f), pointFromMm(0.0f, 0.5f),
-                              ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 3),
-            makeTaggedSegment(
+            makeTaggedLineSegment(pointFromMm(0.0f, 0.0f), pointFromMm(12.0f, 0.0f),
+                                  ORNL::Constants::RegionTypeStrings::kPerimeter, base_line),
+            makeTaggedLineSegment(pointFromMm(12.0f, 0.0f), pointFromMm(12.0f, 12.0f),
+                                  ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 1),
+            makeTaggedLineSegment(pointFromMm(12.0f, 12.0f), pointFromMm(0.0f, 12.0f),
+                                  ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 2),
+            makeTaggedLineSegment(pointFromMm(0.0f, 12.0f), pointFromMm(0.0f, 0.5f),
+                                  ORNL::Constants::RegionTypeStrings::kPerimeter, base_line + 3),
+            makeTaggedLineSegment(
                 pointFromMm(0.0f, 0.5f), pointFromMm(0.0f, 0.0f),
                 ORNL::Constants::RegionTypeStrings::kPerimeter + " " + ORNL::Constants::PathModifierStrings::kCoasting,
                 base_line + 4),
@@ -644,8 +614,8 @@ int main(int argc, char* argv[]) {
         QVector<QSharedPointer<ORNL::SegmentBase>> inner_inset =
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 5);
         QSharedPointer<ORNL::SegmentBase> infill_line =
-            makeTaggedSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
-                              ORNL::Constants::RegionTypeStrings::kInfill, base_line + 9);
+            makeTaggedLineSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
+                                  ORNL::Constants::RegionTypeStrings::kInfill, base_line + 9);
         if (layer_index == 1) {
             middle_seam_gap_insets = inner_inset;
             middle_seam_gap_infill = infill_line;
@@ -674,8 +644,8 @@ int main(int argc, char* argv[]) {
         QVector<QSharedPointer<ORNL::SegmentBase>> inner_inset =
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 4);
         QSharedPointer<ORNL::SegmentBase> infill_line =
-            makeTaggedSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
-                              ORNL::Constants::RegionTypeStrings::kInfill, base_line + 8);
+            makeTaggedLineSegment(pointFromMm(4.0f, 6.0f), pointFromMm(8.0f, 6.0f),
+                                  ORNL::Constants::RegionTypeStrings::kInfill, base_line + 8);
         if (build_layer == 1) { interleaved_middle_infill = infill_line; }
         QVector<QSharedPointer<ORNL::SegmentBase>> layer = outer_wall;
         layer += inner_inset;
@@ -712,8 +682,8 @@ int main(int argc, char* argv[]) {
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 4);
         for (auto& s : outer_wall) { s->shift(pointFromMm(0.0f, 0.0f, z) * ORNL::Constants::OpenGL::kObjectToView); }
         for (auto& s : inner_inset) { s->shift(pointFromMm(0.0f, 0.0f, z) * ORNL::Constants::OpenGL::kObjectToView); }
-        auto skin = makeTaggedSegment(pointFromMm(4.0f, 6.0f, z), pointFromMm(8.0f, 6.0f, z),
-                                      ORNL::Constants::RegionTypeStrings::kSkin, base_line + 8);
+        auto skin = makeTaggedLineSegment(pointFromMm(4.0f, 6.0f, z), pointFromMm(8.0f, 6.0f, z),
+                                          ORNL::Constants::RegionTypeStrings::kSkin, base_line + 8);
         if (solid_layer == 2) { lower_solid_top_skin = skin; }
         QVector<QSharedPointer<ORNL::SegmentBase>> layer = outer_wall + inner_inset;
         layer.push_back(skin);
@@ -735,8 +705,8 @@ int main(int argc, char* argv[]) {
             makeSquareLoop(2.0f, 2.0f, 10.0f, 10.0f, ORNL::Constants::RegionTypeStrings::kInset, base_line + 4);
         for (auto& s : outer_wall) { s->shift(pointFromMm(0.0f, 0.0f, z) * ORNL::Constants::OpenGL::kObjectToView); }
         for (auto& s : inner_inset) { s->shift(pointFromMm(0.0f, 0.0f, z) * ORNL::Constants::OpenGL::kObjectToView); }
-        auto skin = makeTaggedSegment(pointFromMm(4.0f, 6.0f, z), pointFromMm(8.0f, 6.0f, z),
-                                      ORNL::Constants::RegionTypeStrings::kSkin, base_line + 8);
+        auto skin = makeTaggedLineSegment(pointFromMm(4.0f, 6.0f, z), pointFromMm(8.0f, 6.0f, z),
+                                          ORNL::Constants::RegionTypeStrings::kSkin, base_line + 8);
         if (solid_layer == 0) { upper_solid_bottom_skin = skin; }
         QVector<QSharedPointer<ORNL::SegmentBase>> layer = outer_wall + inner_inset;
         layer.push_back(skin);
