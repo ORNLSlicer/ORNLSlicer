@@ -19,7 +19,7 @@ Static lane images are **4096 × 2160 pixels**, or **204.8 × 108 mm** at the de
 
 Scrolling lane images remain **4096 pixels wide**. Their height is rounded up to a multiple of **2176 rows**, with black padding below minimum Y. At the default pitch, each 2176-row block is **108.8 mm** long. Selecting Scrolling mode overrides the static BMP bit-depth selection and exports 1-bit images.
 
-The full-layer diagnostic image covers the entire configured printer XY area without lane-frame padding. Before slicing, DLP checks its actual grayscale working-buffer size, including scanline padding, against Qt's image allocation limit. Padded lane images retain their 32-bit memory budget under the same limit. Large printers may require a wider physical projection lane or a smaller build area if either allocation exceeds the limit.
+The full-layer diagnostic image is an overview bounded to 2048 pixels per side. It uses an integer multiple of the projector pixel pitch, so its final row or column can extend slightly past the printer bounds. Numbered lane images retain the original projector resolution. Scrolling builds use a compact 1-bit full-resolution working raster; static 8-bit builds use grayscale. Before slicing, DLP checks actual native raster and grayscale lane allocations, including scanline padding, against Qt’s image allocation limit. The preview keeps lane images at native bit depth and displays bounded overviews or 1:1 inspection regions.
 
 Preview images are reduced to fit within 2048 × 2048 pixels before display. The preview retains the full-resolution coordinates, lane borders, and physical-size readouts and identifies its reduced display dimensions. Exported BMPs and CSV dimensions remain at full resolution. This allows, for example, a 16384 × 12288 full layer with a 192 MiB grayscale buffer even though a full-size 32-bit display image would require 768 MiB. The global image-loading limit remains unchanged.
 
@@ -33,7 +33,7 @@ Masks include build models and imported support models, preserve holes and disco
 
 Lanes span the full Y dimension, start at minimum X, and advance in +X. With stitching off, their count is `ceil((maximum_x - minimum_x) / projection_width)`. Every lane has the full projector width. When the printer width is not an integer multiple of the projection width and there is more than one lane, the final footprint shifts left to end at maximum X. With stitching off, the overlap is black in that final lane, so the preceding lane exposes it once. For example, a 300 mm printer width and 204.8 mm projection width place lane 2 at X = 95.2 mm and mask its first 109.6 mm. A shifted final lane requires the printer width to be a whole number of pixels; adjust the X bounds or pixel pitch if necessary. A build narrower than one lane retains minimum-X placement and black padding on the right.
 
-The full image covers the printer XY bounds, rounded up to whole pixels. Lane-frame padding and overlap masks do not change that diagnostic image.
+The diagnostic overview covers the printer XY bounds at reduced resolution. Lane-frame padding and overlap masks do not change that diagnostic image.
 
 Images use +X to the right and +Y upward, with the top row at maximum Y. Pixel centers determine filled geometry. There is no added mirroring, rotation, or antialiasing. Static BMPs support 1-bit and 8-bit output; Scrolling BMPs are 1-bit. All currently contain white geometry on black. Grayscale stitching is not generated yet.
 
@@ -72,12 +72,12 @@ Empty full-layer and lane images are exported too. `build.csv` contains one row 
 
 ```csv
 layer,z_mm,lane,file,empty,x_min_mm,y_max_mm,pixel_pitch_mm,width_px,height_px
-1,0.05,0,Layer 1/Layer_1_Full.bmp,0,0,108,0.05,6000,2160
+1,0.05,0,Layer 1/Layer_1_Full.bmp,0,0,108,0.15,2000,720
 1,0.05,1,Layer 1/Layer1_1.bmp,0,0,108,0.05,4096,2160
 1,0.05,2,Layer 1/Layer1_2.bmp,1,95.2,108,0.05,4096,2160
 ```
 
-`z_mm` is the slice-plane height in millimeters regardless of display units. Lane `0` identifies the full-layer image. `file` is relative to the export root. `empty` is `1` when the image contains no exposed pixels and `0` otherwise. `x_min_mm` and `y_max_mm` locate the image's left and top edges, including the final lane's shifted footprint. `pixel_pitch_mm` gives both physical pixel dimensions; `width_px` and `height_px` include black padding. These physical values always use millimeters. Export requires a new or empty directory to avoid mixing builds.
+`z_mm` is the slice-plane height in millimeters regardless of display units. Lane `0` identifies the full-layer image. `file` is relative to the export root. `empty` is `1` when the image contains no exposed pixels and `0` otherwise. `x_min_mm` and `y_max_mm` locate the image's left and top edges, including the final lane's shifted footprint. `pixel_pitch_mm` gives both physical pixel dimensions, including the larger pitch of diagnostic lane `0`; `width_px` and `height_px` include black padding. These physical values always use millimeters. Export requires a new or empty directory to avoid mixing builds.
 
 Export runs in the background with progress and **Cancel Export**. Images and CSV are first written to a temporary folder beside the destination; the completed folder is published only after all files succeed. A failed or canceled export removes its temporary output, so the same folder name can be retried. Slicing's temporary image cache remains available for another export.
 

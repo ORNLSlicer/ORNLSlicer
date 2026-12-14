@@ -271,7 +271,9 @@ int main(int argc, char* argv[]) {
         for (int y = 4096; y < 8192; ++y) std::memset(image.scanLine(y) + 768, 0, 512);
         image.setPixel(13313, 2049, 0);
         image.setPixel(15789, 513, 1);
-        expect(image.save(large_layer.image_path, "BMP"), "Could not save full-resolution 1-bit preview fixture.");
+        expect(image.scaled(large->diagnosticSize(), Qt::IgnoreAspectRatio, Qt::FastTransformation)
+                   .save(large_layer.image_path, "BMP"),
+               "Could not save reduced diagnostic preview fixture.");
         for (int lane = 0; lane < 4; ++lane) {
             QImage lane_image(4096, 13056, QImage::Format_Mono);
             lane_image.setColorTable(image.colorTable());
@@ -286,6 +288,31 @@ int main(int argc, char* argv[]) {
     large->layers.append(large_layer);
     const QByteArray full_digest = fileDigest(large_layer.image_path);
     const QByteArray lane_digest = fileDigest(large_layer.lanes.last().image_path);
+
+    auto project         = QSharedPointer<ORNL::DlpBuild>::create(*large);
+    project->image_width = project->image_height = 18000;
+    project->lane_image_height                   = 19584;
+    project->lane_count                          = 5;
+    project->lane_starts                         = {0, 4096, 8192, 12288, 13904};
+    project->pixel_pitch                         = 50;
+    project->settings.projection_width           = 204800;
+    ORNL::DlpLayer project_layer;
+    project_layer.number     = 1;
+    project_layer.image_path = build->storage->filePath("project-diagnostic.bmp");
+    {
+        QImage diagnostic(project->diagnosticSize(), QImage::Format_Mono);
+        diagnostic.setColorTable({qRgb(0, 0, 0), qRgb(255, 255, 255)});
+        diagnostic.fill(1);
+        expect(diagnostic.save(project_layer.image_path, "BMP"), "Could not save project diagnostic fixture.");
+        QImage lane_image(4096, 19584, QImage::Format_Mono);
+        lane_image.setColorTable(diagnostic.colorTable());
+        lane_image.fill(0);
+        lane_image.setPixel(2048, 17000, 1);
+        const QString path = build->storage->filePath("project-lane.bmp");
+        expect(lane_image.save(path, "BMP"), "Could not save full-resolution project lane fixture.");
+        for (int lane = 0; lane < project->lane_count; ++lane) project_layer.lanes.append({lane + 1, path, false});
+    }
+    project->layers = {project_layer};
 
     QWidget root;
     auto* preview = new ORNL::DlpPreview(&root);
@@ -430,13 +457,13 @@ int main(int argc, char* argv[]) {
         app.processEvents();
         const QImage large_display = displayedImage(view);
         expect(!large_display.isNull() && large_display.width() <= 2048 && large_display.height() <= 2048,
-               "A full layer exceeding the 32-bit reader budget must load as a bounded preview.");
+               "A reduced diagnostic image must load as a bounded preview.");
         expect(
             view->sceneRect() == QRectF(0, 0, 16384, 12288) && laneBorders(view) == QVector<int>({4096, 8192, 12288}),
             "Reduced previews must retain original image coordinates and lane borders.");
-        expect(status->text().contains("16384 x 12288 px") && status->text().contains("508.000 x 381.000 mm") &&
+        expect(status->text().contains("2048 x 1536 px") && status->text().contains("508.000 x 381.000 mm") &&
                    status->text().contains("Preview: 2048 x 1536 px"),
-               "Large-image readouts must describe full-resolution exports rather than preview pixels.");
+               "Diagnostic readouts must describe the reduced image dimensions and full physical extent.");
         const auto large_capture = screenshot(prefix + "four-lane-full");
         if (!large_display.isNull())
             expect(renderedColor(large_capture, view, preview, QPointF(2048.5, 2048.5)) == QColor(Qt::white) &&
@@ -510,6 +537,28 @@ int main(int argc, char* argv[]) {
                    view->sceneRect() == QRectF(0, 0, 16384, 12288),
                "Selecting the diagnostic image must leave inspection and restore the full overview.");
         expect(QImageReader::allocationLimit() == 256, "DLP previews must not raise the global image reader limit.");
+
+        preview->setBuild(project);
+        app.processEvents();
+        expect(view->sceneRect() == QRectF(0, 0, 18000, 18000) &&
+                   displayedImage(view).size() == project->diagnosticSize() &&
+                   status->text().contains("900.000 x 900.000 mm"),
+               "The project diagnostic must use reduced storage while preserving the complete printer footprint.");
+        screenshot(prefix + "project-diagnostic");
+        lanes->setCurrentIndex(1);
+        app.processEvents();
+        expect(inspection->isEnabled() && view->sceneRect() == QRectF(0, 0, 4096, 19584) &&
+                   status->text().contains("4096 x 19584 px") && displayedImage(view).height() <= 2048,
+               "Project lanes exceeding the old 32-bit estimate must load at native depth with bounded overviews.");
+        clickImage(view, QPointF(2048, 17000));
+        const QRect project_region  = displayedRegion(view);
+        const QImage project_pixels = displayedImage(view);
+        expect(inspection->isChecked() && view->transform().isIdentity() &&
+                   project_region.contains(QPoint(2048, 17000)) &&
+                   project_pixels.pixelColor(QPoint(2048, 17000) - project_region.topLeft()) == QColor(Qt::white) &&
+                   project_pixels.pixelColor(QPoint(2049, 17000) - project_region.topLeft()) == QColor(Qt::black),
+               "Project lane inspection must preserve an isolated projected pixel and its adjacent black pixel.");
+        screenshot(prefix + "project-lane-inspection");
 
         const auto global             = ORNL::GSM->getGlobal();
         const bool previous_stitching = global->setting<bool>("dlp_interlaced_stitching");

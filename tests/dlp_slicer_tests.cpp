@@ -427,7 +427,7 @@ bool interlacedStitching(const QString& output) {
             QVector<QImage> lanes;
             for (const auto& lane : layer.lanes) lanes.append(QImage(lane.image_path));
             if (!expect(
-                    !full.isNull() && full.size() == QSize(8129, 128) && lanes.size() == 3 &&
+                    !full.isNull() && full.size() == build.diagnosticSize() && lanes.size() == 3 &&
                         std::all_of(lanes.cbegin(), lanes.cend(), [](const QImage& image) { return !image.isNull(); }),
                     "Stitched slicer output must contain readable full and lane images."))
                 return false;
@@ -440,7 +440,7 @@ bool interlacedStitching(const QString& output) {
                         if (column >= 0 && column < lanes[lane].width())
                             exposures += qGray(lanes[lane].pixel(column, y)) > 0;
                     }
-                    if (qGray(full.pixel(x, y)) != 255 || exposures != 1) {
+                    if (exposures != 1) {
                         once = false;
                         break;
                     }

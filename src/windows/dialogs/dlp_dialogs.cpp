@@ -98,6 +98,9 @@ void configureDlpSummaryDialog(QMessageBox& dialog, const DlpPreflight& summary)
                           .arg(build.lane_image_height - build.image_height)
                           .arg(summary.working_bytes / (1024.0 * 1024.0), 0, 'f', 1)
                           .arg(summary.output_bytes / (1024.0 * 1024.0 * 1024.0), 0, 'f', 2);
+    details += QObject::tr("\nDiagnostic overview: %1 × %2 pixels (not for projection).")
+                   .arg(build.diagnosticSize().width())
+                   .arg(build.diagnosticSize().height());
     if (build.settings.interlaced_stitching) {
         if (build.lane_count == 1)
             details += QObject::tr("\nInterlaced stitching: enabled (single lane; no seam).");

@@ -39,7 +39,7 @@ bool imageEmpty(const QImage& image, const std::function<bool()>& canceled) {
         if (canceled && canceled()) return true;
         const uchar* row = image.constScanLine(y);
         for (int x = 0; x < image.width(); ++x) {
-            if (row[x] != 0) return false;
+            if (image.format() == QImage::Format_Mono ? (row[x / 8] & (0x80 >> (x % 8))) : row[x] != 0) return false;
         }
     }
     return true;
@@ -49,7 +49,8 @@ bool saveBmp(const QImage& image, const QString& path, int bit_depth, QString* e
              const std::function<bool()>& canceled) {
     if (canceled && canceled()) return fail(error, "DLP slicing canceled.");
     QImage output;
-    if (bit_depth == 1) {
+    if (bit_depth == 1 && image.format() == QImage::Format_Mono) { output = image; }
+    else if (bit_depth == 1) {
         output = QImage(image.size(), QImage::Format_Mono);
         if (output.isNull()) return fail(error, "Could not allocate DLP bitmap: " + path);
         output.setColorTable({qRgb(0, 0, 0), qRgb(255, 255, 255)});
@@ -129,26 +130,27 @@ bool DlpRasterizer::layout(DlpBuild& build, const DlpSettings& settings, QString
                                    "the final footprint with maximum X without shifting exposure geometry.")
                                .arg(Distance(pitch).to(mm), 0, 'g', 12));
 
-    // Full layers use grayscale working buffers and bounded previews. Lane limits retain the 32-bit budget.
+    // Budget the native working formats, not a hypothetical full-size ARGB preview.
     const int allocation_limit = QImageReader::allocationLimit();
-    const double raster_bytes  = std::ceil(width / 4.0) * 4.0 * height;
-    const double lane_bytes    = settings.lane_pixel_width * lane_height * 4.0;
+    const int depth            = settings.output_mode == DlpOutputMode::kScrolling ? 1 : settings.bit_depth;
+    const double raster_bytes  = std::ceil(width * depth / 32.0) * 4.0 * height;
+    // Lane generation uses grayscale; the preview reads its encoded native depth.
+    const double lane_bytes = settings.lane_pixel_width * lane_height;
     if (settings.interlaced_stitching && allocation_limit > 0 &&
         ((2.0 * lanes - 1) * sizeof(int)) > allocation_limit * 1024.0 * 1024.0)
         return fail(error, QString("DLP stitching lane layout exceeds the %1 MiB allocation limit. "
                                    "Reduce the stitching overlap or printer X span.")
                                .arg(allocation_limit));
     if (allocation_limit > 0 && std::max(raster_bytes, lane_bytes) > allocation_limit * 1024.0 * 1024.0)
-        return fail(error, QString("DLP images exceed the %1 MiB image allocation limit. Full layer: %2 x %3 pixels; "
-                                   "lane: %4 x %5 pixels. Full grayscale raster: %6 MiB; "
-                                   "lane 32-bit budget: %7 MiB. Increase Projection Width "
-                                   "or reduce the printer XY dimensions.")
+        return fail(error, QString("DLP working images exceed the %1 MiB allocation limit. Full raster: %2 x %3 "
+                                   "pixels (%4 MiB); lane: %5 x %6 pixels (%7 MiB grayscale). "
+                                   "Increase Projection Width or reduce the printer XY dimensions.")
                                .arg(allocation_limit)
                                .arg(width, 0, 'f', 0)
                                .arg(height, 0, 'f', 0)
+                               .arg(raster_bytes / (1024.0 * 1024.0), 0, 'f', 1)
                                .arg(settings.lane_pixel_width)
                                .arg(lane_height, 0, 'f', 0)
-                               .arg(raster_bytes / (1024.0 * 1024.0), 0, 'f', 1)
                                .arg(lane_bytes / (1024.0 * 1024.0), 0, 'f', 1));
 
     build          = DlpBuild();
@@ -197,7 +199,9 @@ bool DlpRasterizer::initialize(DlpBuild& build, const DlpSettings& settings, QSt
 QImage DlpRasterizer::rasterize(const QVector<PolygonList>& sections, const DlpBuild& build,
                                 const std::function<bool()>& canceled) {
     if (canceled && canceled()) return {};
-    QImage image(build.image_width, build.image_height, QImage::Format_Grayscale8);
+    const bool mono = build.settings.bit_depth == 1;
+    QImage image(build.image_width, build.image_height, mono ? QImage::Format_Mono : QImage::Format_Grayscale8);
+    if (mono) image.setColorTable({qRgb(0, 0, 0), qRgb(255, 255, 255)});
     if (image.isNull()) return image;
     image.fill(0);
     const auto& settings = build.settings;
@@ -227,7 +231,16 @@ QImage DlpRasterizer::rasterize(const QVector<PolygonList>& sections, const DlpB
                     std::ceil((left - settings.x_min) / build.pixel_pitch - 0.5), 0.0, double(image.width())));
                 const int end   = static_cast<int>(std::clamp(
                     std::ceil((right - settings.x_min) / build.pixel_pitch - 0.5), 0.0, double(image.width())));
-                if (end > first) std::memset(pixels + first, 255, end - first);
+                if (mono) {
+                    int x = first;
+                    for (; x < end && x % 8; ++x) pixels[x / 8] |= uchar(0x80 >> (x % 8));
+                    const int bytes = (end - x) / 8;
+                    if (bytes > 0) std::memset(pixels + x / 8, 255, bytes);
+                    x += bytes * 8;
+                    for (; x < end; ++x) pixels[x / 8] |= uchar(0x80 >> (x % 8));
+                }
+                else if (end > first)
+                    std::memset(pixels + first, 255, end - first);
             }
         }
     }
@@ -245,7 +258,15 @@ bool DlpRasterizer::writeLayer(DlpBuild& build, int number, double z, const QIma
          build.stitch_overlap_pixels >= build.settings.lane_pixel_width ||
          build.lane_starts.size() != build.lane_count || build.stitch_band_starts.size() != build.lane_count - 1))
         return fail(error, "DLP stitching layer does not match the build layout.");
-    const QImage mask = image.convertToFormat(QImage::Format_Grayscale8);
+    const QImage mask =
+        image.format() == QImage::Format_Mono ? image : image.convertToFormat(QImage::Format_Grayscale8);
+    // Expand only the row currently being copied, never the entire binary layer.
+    QImage expanded_row;
+    const auto sourceRow = [&](int y) -> const uchar* {
+        if (mask.format() != QImage::Format_Mono) return mask.constScanLine(y);
+        expanded_row = mask.copy(0, y, mask.width(), 1).convertToFormat(QImage::Format_Grayscale8);
+        return expanded_row.constScanLine(0);
+    };
     QDir directory(build.storage->path());
     const QString folder = QString("Layer %1").arg(number);
     if (!directory.mkpath(folder)) return fail(error, "Could not create DLP layer directory.");
@@ -256,7 +277,21 @@ bool DlpRasterizer::writeLayer(DlpBuild& build, int number, double z, const QIma
     layer.z          = z;
     layer.image_path = directory.absoluteFilePath(QString("Layer_%1_Full.bmp").arg(number));
     layer.empty      = imageEmpty(mask, canceled);
-    if (!saveBmp(mask, layer.image_path, build.settings.bit_depth, error, canceled)) return false;
+    QImage diagnostic(build.diagnosticSize(), QImage::Format_Grayscale8);
+    if (diagnostic.isNull()) return fail(error, "Could not allocate DLP diagnostic image.");
+    diagnostic.fill(0);
+    const int scale = build.diagnosticScale();
+    for (int y = 0; y < diagnostic.height(); ++y) {
+        if (canceled && canceled()) return fail(error, "DLP slicing canceled.");
+        const int source_y = y * scale + scale / 2;
+        if (source_y >= mask.height()) continue;
+        const uchar* source = sourceRow(source_y);
+        for (int x = 0; x < diagnostic.width(); ++x) {
+            const int source_x = x * scale + scale / 2;
+            if (source_x < mask.width()) diagnostic.scanLine(y)[x] = source[source_x];
+        }
+    }
+    if (!saveBmp(diagnostic, layer.image_path, build.settings.bit_depth, error, canceled)) return false;
     for (int i = 0; i < build.lane_count; ++i) {
         if (canceled && canceled()) return fail(error, "DLP slicing canceled.");
         QImage lane_image(build.settings.lane_pixel_width, build.lane_image_height, QImage::Format_Grayscale8);
@@ -270,8 +305,7 @@ bool DlpRasterizer::writeLayer(DlpBuild& build, int number, double z, const QIma
                     ((y / build.stitch_overlap_pixels + (number - 1) % 2) % 2) * build.stitch_overlap_pixels;
                 const int first = i == 0 ? 0 : build.stitch_band_starts[i - 1] + shift;
                 const int end   = i == build.lane_count - 1 ? mask.width() : build.stitch_band_starts[i] + shift;
-                std::memcpy(lane_image.scanLine(y) + (first - build.lane_starts[i]), mask.constScanLine(y) + first,
-                            end - first);
+                std::memcpy(lane_image.scanLine(y) + (first - build.lane_starts[i]), sourceRow(y) + first, end - first);
             }
         }
         else {
@@ -281,7 +315,7 @@ bool DlpRasterizer::writeLayer(DlpBuild& build, int number, double z, const QIma
             if (count > 0) {
                 for (int y = 0; y < mask.height(); ++y) {
                     if (canceled && canceled()) return fail(error, "DLP slicing canceled.");
-                    std::memcpy(lane_image.scanLine(y) + masked_columns, mask.constScanLine(y) + start, count);
+                    std::memcpy(lane_image.scanLine(y) + masked_columns, sourceRow(y) + start, count);
                 }
             }
         }
@@ -386,9 +420,10 @@ bool DlpExporter::exportBuild(const DlpBuild& build, const QString& destination,
                                           .to(mm),
                                       'g', 15)
                    << ',' << QString::number(Distance(build.settings.y_max).to(mm), 'g', 15) << ','
-                   << QString::number(Distance(build.pixel_pitch).to(mm), 'g', 15) << ','
-                   << (lane == 0 ? build.image_width : build.settings.lane_pixel_width) << ','
-                   << (lane == 0 ? build.image_height : build.lane_image_height) << '\n';
+                   << QString::number(Distance(build.pixel_pitch * (lane == 0 ? build.diagnosticScale() : 1)).to(mm),
+                                      'g', 15)
+                   << ',' << (lane == 0 ? build.diagnosticSize().width() : build.settings.lane_pixel_width) << ','
+                   << (lane == 0 ? build.diagnosticSize().height() : build.lane_image_height) << '\n';
             return true;
         };
         if (!copyImage(0, layer.image_path, layer.empty)) return false;

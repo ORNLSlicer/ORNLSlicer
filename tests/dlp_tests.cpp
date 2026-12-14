@@ -181,7 +181,7 @@ bool testExport(int bit_depth) {
     const QByteArray content = csv.readAll();
     const bool csv_valid =
         content.startsWith("layer,z_mm,lane,file,empty,x_min_mm,y_max_mm,pixel_pitch_mm,width_px,height_px\n") &&
-        content.contains("1,0.5,0,Layer 1/Layer_1_Full.bmp,0,-2.048,0.014,0.001,10240,4\n") &&
+        content.contains("1,0.5,0,Layer 1/Layer_1_Full.bmp,0,-2.048,0.014,0.005,2048,1\n") &&
         content.contains("1,0.5,2,Layer 1/Layer1_2.bmp,1,2.048,0.014,0.001,4096,2160\n") &&
         content.contains("2,1.5,3,Layer 2/Layer2_3.bmp,1,4.096,0.014,0.001,4096,2160\n") && content.count('\n') == 9;
     passed &= Testing::expect(
@@ -564,7 +564,8 @@ bool testInterlacedCoverage(int bit_depth, DlpOutputMode mode, int width, int ov
     bool passed = true;
     for (const auto& layer : build.layers) {
         const QImage full(layer.image_path);
-        if (!Testing::expect(full.size() == input.size(), "Could not read the interlaced full-layer diagnostic"))
+        if (!Testing::expect(full.size() == build.diagnosticSize(),
+                             "Could not read the interlaced full-layer diagnostic"))
             return false;
         QVector<int> exposures(input.width() * input.height(), 0);
         QVector<int> accumulated(input.width() * input.height(), 0);
@@ -596,7 +597,8 @@ bool testInterlacedCoverage(int bit_depth, DlpOutputMode mode, int width, int ov
         bool exact = true;
         for (int y = 0; y < input.height(); ++y) {
             for (int x = 0; x < input.width(); ++x) {
-                const int value = qGray(full.pixel(x, y));
+                const int original = qGray(input.pixel(x, y));
+                const int value    = build.settings.bit_depth == 1 ? (original >= 128 ? 255 : 0) : original;
                 exact &= exposures[y * input.width() + x] == (value > 0 ? 1 : 0) &&
                          accumulated[y * input.width() + x] == value;
             }
@@ -713,6 +715,80 @@ bool testFormats() {
     return passed;
 }
 
+bool testLargeScrollingProject() {
+    struct AllocationLimitGuard {
+        int previous = QImageReader::allocationLimit();
+        ~AllocationLimitGuard() {
+            QImageReader::setAllocationLimit(previous);
+        }
+    } guard;
+    QImageReader::setAllocationLimit(256);
+    auto project             = settings();
+    project.x_min            = 0;
+    project.x_max            = 900000;
+    project.y_min            = 0;
+    project.y_max            = 900000;
+    project.projection_width = 204800;
+    project.output_mode      = DlpOutputMode::kScrolling;
+    DlpBuild build;
+    QString error;
+    if (!Testing::expect(DlpRasterizer::initialize(build, project, &error), error.toStdString())) return false;
+    bool passed =
+        Testing::expect(build.image_width == 18000 && build.image_height == 18000 && build.lane_count == 5 &&
+                            build.lane_image_height == 19584 && build.diagnosticSize() == QSize(2000, 2000) &&
+                            build.diagnosticScale() == 9,
+                        "The 900 mm scrolling project must retain 50-micron projector pixels and a reduced diagnostic");
+    const auto pixelRectangle = [](int left, int top, int right, int bottom) {
+        return Polygon {Point(left * 50, 900000 - bottom * 50), Point(right * 50, 900000 - bottom * 50),
+                        Point(right * 50, 900000 - top * 50), Point(left * 50, 900000 - top * 50)};
+    };
+    const PolygonList section {pixelRectangle(100, 100, 110, 110), pixelRectangle(103, 103, 107, 107),
+                               pixelRectangle(101, 200, 102, 201), pixelRectangle(17999, 300, 18000, 301)};
+    const QImage raster = DlpRasterizer::rasterize({section}, build);
+    if (!Testing::expect(!raster.isNull() && raster.format() == QImage::Format_Mono &&
+                             raster.sizeInBytes() == qsizetype(2252) * 18000,
+                         "Large 1-bit projects must rasterize into a compact native-depth working buffer"))
+        return false;
+    if (!Testing::expect(DlpRasterizer::writeLayer(build, 1, 500, raster, &error), error.toStdString())) return false;
+    const auto& layer = build.layers.first();
+    const QImage diagnostic(layer.image_path);
+    passed &= Testing::expect(diagnostic.size() == QSize(2000, 2000),
+                              "Only the diagnostic image may lose projector resolution");
+    for (int index = 0; index < layer.lanes.size(); ++index) {
+        QImageReader reader(layer.lanes[index].image_path, "bmp");
+        QImage lane(4096, 19584, QImage::Format_Mono);
+        if (!Testing::expect(reader.size() == lane.size() && reader.read(&lane),
+                             "Full-resolution scrolling lanes must decode into native-depth buffers"))
+            return false;
+        passed &= Testing::expect(!white(lane, 0, 18000) && !white(lane, 4095, 19583),
+                                  "Large scrolling lanes must retain black frame padding");
+        if (index == 0)
+            passed &= Testing::expect(white(lane, 100, 100) && !white(lane, 103, 103) && white(lane, 102, 103) &&
+                                          white(lane, 101, 200) && !white(lane, 100, 200) && !white(lane, 102, 200),
+                                      "Lane pixels must retain small holes and one-pixel features exactly");
+        if (index == layer.lanes.size() - 1)
+            passed &= Testing::expect(white(lane, 4095, 300) && !white(lane, 4094, 300) && !white(lane, 0, 300),
+                                      "The shifted final lane must retain the maximum-X pixel and mask its overlap");
+    }
+    QTemporaryDir destination;
+    if (!Testing::expect(
+            destination.isValid() && DlpExporter::exportBuild(build, destination.filePath("project"), &error),
+            error.toStdString()))
+        return false;
+    QFile csv(destination.filePath("project/build.csv"));
+    if (!Testing::expect(csv.open(QIODevice::ReadOnly), "Could not inspect the large-project export metadata"))
+        return false;
+    const auto rows           = csv.readAll().split('\n');
+    const auto diagnostic_row = rows[1].split(',');
+    const auto lane_row       = rows[2].split(',');
+    passed &= Testing::expect(
+        diagnostic_row.size() == 10 && lane_row.size() == 10 && diagnostic_row[8] == "2000" &&
+            diagnostic_row[9] == "2000" && lane_row[8] == "4096" && lane_row[9] == "19584" &&
+            qAbs(diagnostic_row[7].toDouble() - 0.45) < 1e-9 && qAbs(lane_row[7].toDouble() - 0.05) < 1e-9,
+        "Export metadata must distinguish reduced diagnostic pitch from unchanged projector pitch");
+    return passed;
+}
+
 bool testInvalid() {
     bool passed = true;
     DlpBuild build;
@@ -798,33 +874,33 @@ bool testImageAllocationLimit() {
         "A four-lane build with a 192 MiB grayscale raster must not be rejected by its 768 MiB full-preview estimate");
 
     auto wide  = four_lane;
-    wide.x_max = 2032000;
+    wide.x_max = 2032000 * 8.0;
     DlpBuild oversized_raster;
     passed &= Testing::expect(
         !DlpRasterizer::initialize(oversized_raster, wide, &error) && !oversized_raster.storage,
-        "A full grayscale raster exceeding the allocation limit must fail before creating storage even when lanes fit");
+        "A full native raster exceeding the allocation limit must fail before creating storage even when lanes fit");
 
     auto tall  = four_lane;
     tall.x_max = 127000;
     tall.y_max = 508000;
     DlpBuild oversized_padded_lane;
     passed &= Testing::expect(
-        !DlpRasterizer::initialize(oversized_padded_lane, tall, &error) && !oversized_padded_lane.storage,
-        "A 272 MiB padded lane preview must remain rejected when the full grayscale raster is only 64 MiB");
+        DlpRasterizer::initialize(oversized_padded_lane, tall, &error) && oversized_padded_lane.storage,
+        "A 68 MiB grayscale lane must fit even when its hypothetical ARGB preview would exceed 256 MiB");
 
     auto padded_raster        = settings();
     padded_raster.x_min       = 0;
-    padded_raster.x_max       = 17623;
+    padded_raster.x_max       = 140984;
     padded_raster.y_min       = 0;
     padded_raster.y_max       = 15232;
     padded_raster.output_mode = DlpOutputMode::kScrolling;
     DlpBuild oversized_stride;
     passed &= Testing::expect(
         !DlpRasterizer::initialize(oversized_stride, padded_raster, &error) && !oversized_stride.storage,
-        "Full-raster preflight must include grayscale scanline alignment when pixel count alone fits the allocation "
+        "Full-raster preflight must include binary scanline alignment when pixel count alone fits the allocation "
         "limit");
 
-    QImageReader::setAllocationLimit(32);
+    QImageReader::setAllocationLimit(8);
     small.x_max = 1;
     DlpBuild oversized_lane;
     passed &= Testing::expect(!DlpRasterizer::initialize(oversized_lane, small, &error) && !oversized_lane.storage &&
@@ -918,6 +994,7 @@ int main(int argc, char* argv[]) {
     passed &= testInterlacedCoverage(1, DlpOutputMode::kScrolling, 8129, 64);
     passed &= testDisabledStitching();
     passed &= testFormats();
+    passed &= testLargeScrollingProject();
     passed &= testInvalid();
     passed &= testImageAllocationLimit();
     passed &= testTemporaryRoot();

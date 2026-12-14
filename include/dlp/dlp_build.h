@@ -5,6 +5,7 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QVector>
+#include <algorithm>
 #include <functional>
 
 #include "geometry/polygon_list.h"
@@ -53,6 +54,15 @@ struct DlpBuild {
     QVector<int> stitch_band_starts;
     QVector<DlpLayer> layers;
     QSharedPointer<QTemporaryDir> storage;
+
+    //! Integer reduction keeps diagnostic pixels square; numbered lanes retain pixel_pitch.
+    int diagnosticScale() const {
+        return 1 + (std::max(image_width, image_height) - 1) / 2048;
+    }
+    QSize diagnosticSize() const {
+        const int scale = diagnosticScale();
+        return QSize(1 + (image_width - 1) / scale, 1 + (image_height - 1) / scale);
+    }
 };
 
 class DlpRasterizer {

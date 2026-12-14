@@ -85,17 +85,20 @@ bool preflightForSettings(const QSharedPointer<SettingsBase>& global, DlpPreflig
     if (count > 0 && first_z + ((count - 1) * settings.layer_height) >= settings.z_max) --count;
     if (count <= 0 || !has_meshes) return fail("No DLP slice planes intersect the build within the printer bounds.");
 
-    result.layer_count        = static_cast<int>(count);
-    result.file_count         = qint64(result.layer_count) * (qint64(result.layout.lane_count) + 1) + 1;
-    const auto& layout        = result.layout;
-    const double depth        = layout.settings.bit_depth;
-    const double full_gray    = std::ceil(layout.image_width / 4.0) * 4.0 * layout.image_height;
-    const double lane_gray    = double(settings.lane_pixel_width) * layout.lane_image_height;
-    const double full_encoded = std::ceil(layout.image_width * depth / 32.0) * 4.0 * layout.image_height;
-    const double lane_encoded = std::ceil(settings.lane_pixel_width * depth / 32.0) * 4.0 * layout.lane_image_height;
-    const double header       = 54 + (depth == 1 ? 8 : 1024);
-    result.working_bytes      = full_gray + std::max(full_encoded, lane_gray + lane_encoded);
-    result.output_bytes = result.layer_count * (header + full_encoded + layout.lane_count * (header + lane_encoded));
+    result.layer_count           = static_cast<int>(count);
+    result.file_count            = qint64(result.layer_count) * (qint64(result.layout.lane_count) + 1) + 1;
+    const auto& layout           = result.layout;
+    const double depth           = layout.settings.bit_depth;
+    const double raster          = std::ceil(layout.image_width * depth / 32.0) * 4.0 * layout.image_height;
+    const auto diagnostic        = layout.diagnosticSize();
+    const double diagnostic_gray = std::ceil(diagnostic.width() / 4.0) * 4.0 * diagnostic.height();
+    const double lane_gray       = double(settings.lane_pixel_width) * layout.lane_image_height;
+    const double full_encoded    = std::ceil(diagnostic.width() * depth / 32.0) * 4.0 * diagnostic.height();
+    const double lane_encoded    = std::ceil(settings.lane_pixel_width * depth / 32.0) * 4.0 * layout.lane_image_height;
+    const double header          = 54 + (depth == 1 ? 8 : 1024);
+    const double row_buffers     = 2 * std::ceil(layout.image_width / 4.0) * 4.0;
+    result.working_bytes = raster + diagnostic_gray + row_buffers + std::max(full_encoded, lane_gray + lane_encoded);
+    result.output_bytes  = result.layer_count * (header + full_encoded + layout.lane_count * (header + lane_encoded));
     QString temporary_root;
     if (!DlpStorage::temporaryRoot(temporary_root, error) ||
         !DlpStorage::checkSpace(temporary_root, std::ceil(result.output_bytes), error))

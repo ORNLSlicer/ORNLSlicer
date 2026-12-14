@@ -253,8 +253,8 @@ void DlpPreview::updateImage() {
     m_scene->clear();
     m_lane_image     = QImage();
     m_overview_image = QImage();
-    const QSize expected_size(full ? m_build->image_width : m_build->settings.lane_pixel_width,
-                              full ? m_build->image_height : m_build->lane_image_height);
+    const QSize expected_size =
+        full ? m_build->diagnosticSize() : QSize(m_build->settings.lane_pixel_width, m_build->lane_image_height);
     const int bit_depth = m_build->settings.bit_depth;
     const auto format   = bit_depth == 1   ? QImage::Format_Mono
                           : bit_depth == 8 ? QImage::Format_Indexed8
@@ -294,14 +294,16 @@ void DlpPreview::updateImage() {
                          .arg(full ? tr("Entire layer (diagnostic only; do not project)")
                                    : tr("Lane %1").arg(layer.lanes[lane].number))
                          .arg(empty ? tr("Empty") : tr("Contains geometry"));
-    status += tr("\n%1 | %2 x %3 px | %4 x %5 mm | Pixel pitch = %6 mm | %7-bit")
-                  .arg(m_build->settings.output_mode == DlpOutputMode::kStatic ? tr("Static") : tr("Scrolling"))
-                  .arg(image.width())
-                  .arg(image.height())
-                  .arg(Distance(image.width() * m_build->pixel_pitch).to(mm), 0, 'f', 3)
-                  .arg(Distance(image.height() * m_build->pixel_pitch).to(mm), 0, 'f', 3)
-                  .arg(Distance(m_build->pixel_pitch).to(mm), 0, 'g', 8)
-                  .arg(m_build->settings.bit_depth);
+    status +=
+        tr("\n%1 | %2 x %3 px | %4 x %5 mm | %6-bit")
+            .arg(m_build->settings.output_mode == DlpOutputMode::kStatic ? tr("Static") : tr("Scrolling"))
+            .arg(image.width())
+            .arg(image.height())
+            .arg(Distance((full ? m_build->image_width : image.width()) * m_build->pixel_pitch).to(mm), 0, 'f', 3)
+            .arg(Distance((full ? m_build->image_height : image.height()) * m_build->pixel_pitch).to(mm), 0, 'f', 3)
+            .arg(m_build->settings.bit_depth);
+    status += tr(" | Pixel pitch = %1 mm")
+                  .arg(Distance(m_build->pixel_pitch * (full ? m_build->diagnosticScale() : 1)).to(mm), 0, 'g', 8);
     if (!full) {
         const int start = m_build->lane_starts[lane];
         const int overlap =
