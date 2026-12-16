@@ -33,7 +33,7 @@ settings:
     depends: {"AND":[{"syntax":11},{"enable_tamper":true}]}
     visible_if: {"syntax":11}
     options: []
-    default: 100
+    default: 10
     minor: "Auxiliary"
     major: "Printer"
     namespace: "Printer::Auxiliary"
