@@ -382,6 +382,7 @@ QString JuggerBotWriter::writeShutdown() {
             return m_G1 % m_f % QString::number(z_speed.to(m_meta.m_velocity_unit)) % writeCoordinates(destination);
         },
         "TRAVEL FINAL LIFT Z");
+    rv += writeTamperOff();
     rv += "M5" % commentSpaceLine("TURN EXTRUDER OFF END OF PRINT") % "M104 S0 T0" %
           commentSpaceLine("TURN EXTRUDER OFF");
     rv +=
@@ -433,10 +434,24 @@ QString JuggerBotWriter::beadAreaSValue(Area bead_area) const {
     return QString::number(bead_area.to(m_meta.m_distance_unit * m_meta.m_distance_unit));
 }
 
+QString JuggerBotWriter::writeTamperOn() {
+    if (m_sb->setting<bool>(PRS::Auxiliary::kEnableTamper)) {
+        return "M64 S" % QString::number(m_sb->setting<int>(PRS::Auxiliary::kTampsPerMinute)) %
+               commentSpaceLine("TURN TAMPER ON");
+    }
+    return {};
+}
+
+QString JuggerBotWriter::writeTamperOff() {
+    if (m_sb->setting<bool>(PRS::Auxiliary::kEnableTamper)) { return "M65" % commentSpaceLine("TURN TAMPER OFF"); }
+    return {};
+}
+
 QString JuggerBotWriter::writeExtruderOn(RegionType type, int rpm, Distance width, Distance height,
                                          const QSharedPointer<SettingsBase>& params) {
     m_deposition_active = true;
     QString rv;
+    rv += writeTamperOn();
     Area bead_area  = beadAreaForCommand(type, width, height, params);
     int initial_rpm = getInitialExtruderSpeed(params);
 
@@ -516,7 +531,7 @@ QString JuggerBotWriter::writeExtruderOff() {
     if (m_sb->setting<Time>(MS::Extruder::kOffDelay) > 0) {
         rv += writeDwell(m_sb->setting<Time>(MS::Extruder::kOffDelay));
     }
-    rv += m_M5 % commentSpaceLine("TURN EXTRUDER OFF");
+    rv += writeTamperOff() % m_M5 % commentSpaceLine("TURN EXTRUDER OFF");
 
     m_current_rpm       = 0;
     m_current_bead_area = 0;

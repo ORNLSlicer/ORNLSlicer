@@ -289,6 +289,8 @@ const QString Constants::PrinterSettings::Dimensions::kGridYOffset     = "grid_y
 const QString Constants::PrinterSettings::Auxiliary::kEnableTamper  = "enable_tamper";
 const QString Constants::PrinterSettings::Auxiliary::kTamperVoltage = "tamper_voltage";
 
+const QString Constants::PrinterSettings::Auxiliary::kTampsPerMinute = "tamps_per_minute";
+
 // Machine Speed
 const QString Constants::PrinterSettings::MachineSpeed::kMinXYSpeed       = "min_xy_speed";
 const QString Constants::PrinterSettings::MachineSpeed::kMaxXYSpeed       = "max_xy_speed";
