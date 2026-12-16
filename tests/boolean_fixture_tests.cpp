@@ -22,6 +22,7 @@
 #include "managers/settings/settings_manager.h"
 #include "step/layer/island/island_base.h"
 #include "test_utils.h"
+#include "threading/gcode_loader.h"
 #include "threading/mesh_loader.h"
 #include "threading/session_loader.h"
 #include "threading/slicers/planar_slicer.h"
@@ -371,6 +372,25 @@ int main(int argc, char* argv[]) {
                                         loaded->getMeshType() == ORNL::MeshType::kBuild,
                                     "Project reload must retain hidden reference inputs and one printable cavity");
     passed &= sliceAndCheck(output.filePath("curved-mold.gcode"), loaded);
+    auto range_settings = QSharedPointer<ORNL::SettingsBase>::create();
+    range_settings->setSetting(ORNL::PS::Layer::kLayerHeight, 1000.0);
+    loaded->createSettingsRange(0, 0, range_settings);
+    ORNL::GCodeLoader visualization(output.filePath("curved-mold.gcode"), false);
+    bool checked_height = false;
+    QObject::connect(&visualization, &ORNL::GCodeLoader::gcodeLoadedVisualization,
+                     [&](const QVector<QVector<QSharedPointer<ORNL::SegmentBase>>>& layers) {
+                         if (layers.size() < 2) return;
+                         for (const auto& segment : layers[1]) {
+                             if (segment->displayHeight() <= 0) continue;
+                             checked_height = true;
+                             passed &= ORNL::Testing::expect(
+                                 ORNL::Testing::near(segment->displayHeight(),
+                                                     1000.0 * ORNL::Constants::OpenGL::kObjectToView, 1e-5),
+                                 "Reference operands must not suppress the result's layer-range display height");
+                         }
+                     });
+    visualization.run();
+    passed &= ORNL::Testing::expect(checked_height, "The loader must emit layer-range visualization segments");
     passed &= ORNL::Testing::expect(loaded_mold->steps().isEmpty() && loaded_blank->steps().isEmpty(),
                                     "Neither imported reference source may acquire toolpaths");
     ORNL::CSM->clearParts();
