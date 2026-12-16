@@ -55,6 +55,7 @@
 #include "managers/session_manager.h"
 #include "managers/settings/settings_manager.h"
 #include "part/part.h"
+#include "slicing/slicing_utilities.h"
 #include "units/unit.h"
 #include "utilities/constants.h"
 #include "utilities/enums.h"
@@ -415,9 +416,10 @@ void GCodeLoader::run() {
             QVector<QSharedPointer<SettingsBase>> layer_settings(total_layer, GSM->getGlobal());
 
             // Set layer specific settings. Currently only supports a single part.
-            if (CSM->parts().size() == 1) {
+            const auto build_parts = SlicingUtilities::GetPartsByType(CSM->parts(), MeshType::kBuild);
+            if (build_parts.size() == 1) {
                 // Retrieve the settings ranges for the first part
-                const QSharedPointer<Part>& part                   = CSM->parts().first();
+                const QSharedPointer<Part>& part                   = build_parts.first();
                 const QList<QSharedPointer<SettingsRange>>& ranges = part->getSettingsRanges().values();
 
                 // Populate the layer settings for each range
