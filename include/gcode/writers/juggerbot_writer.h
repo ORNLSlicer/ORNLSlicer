@@ -77,6 +77,12 @@ class JuggerBotWriter : public WriterBase {
     QString writeDwell(Time time) override;
 
    private:
+    //! \brief Writes G-Code to enable the tamper
+    QString writeTamperOn();
+
+    //! \brief Writes G-Code to disable the tamper
+    QString writeTamperOff();
+
     //! \brief Writes G-Code to enable the extruder
     QString writeExtruderOn(RegionType type, int rpm, Distance bead_width, Distance bead_height,
                             const QSharedPointer<SettingsBase>& params = nullptr);
