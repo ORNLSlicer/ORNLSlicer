@@ -459,6 +459,7 @@ fifojson SessionManager::partsJson() const {
         part_json[Constants::Settings::Session::kTransforms]       = curr_part->rootMesh()->transformations();
         part_json[Constants::Settings::Session::kTransform]        = curr_part->rootMesh()->transformation();
         part_json[Constants::Settings::Session::kAlignedTransform] = curr_part->rootMesh()->alignmentTransformation();
+        part_json[Constants::Settings::Session::kSourceOrigin]     = curr_part->rootMesh()->sourceOrigin();
         const auto source_dims                                     = curr_part->rootMesh()->sourceDimensions();
         part_json[Constants::Settings::Session::kSourceDims]["x"]  = source_dims.x;
         part_json[Constants::Settings::Session::kSourceDims]["y"]  = source_dims.y;
@@ -502,6 +503,11 @@ bool SessionManager::loadPartsJson(fifojson j) {
         auto add_loaded_part = [&](QSharedPointer<MeshBase> mesh) {
             if (it.value().contains(Constants::Settings::Session::kAlignedTransform)) {
                 QMatrix4x4 aligned = it.value()[Constants::Settings::Session::kAlignedTransform];
+                if (it.value().contains(Constants::Settings::Session::kSourceOrigin)) {
+                    QVector3D saved_origin = it.value()[Constants::Settings::Session::kSourceOrigin];
+                    // Alignment acts on centered vertices. Compensate in source space, before any rotation or scale.
+                    aligned.translate(mesh->sourceOrigin() - saved_origin);
+                }
                 QMatrix4x4 current = it.value()[Constants::Settings::Session::kTransform];
                 mesh->restoreTransformation(aligned, current, mtrxes);
             }

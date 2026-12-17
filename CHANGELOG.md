@@ -9,6 +9,7 @@ Release versions follow the project's
 
 ### Fixed
 
+- Fixed STEP bodies and floating settings meshes moving when reopening projects with a different STEP STL tolerance by preserving their CAD reference centers. Existing projects must be opened at their original tolerance and saved from their correct placement with the fixed version to acquire this metadata.
 - Fixed a crash when deselecting a disabled parented settings region, and preserved modifier activation when detaching settings and clipping meshes.
 
 ---

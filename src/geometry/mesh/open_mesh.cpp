@@ -87,7 +87,9 @@ MeshTypes::SurfaceMesh OpenMesh::surface_mesh() {
 
 void OpenMesh::center() {
     //! Compose translation
-    CGAL::Aff_transformation_3<MeshTypes::Kernel> translation(CGAL::Translation(), -centroid().toVector_3());
+    const Point center = centroid();
+    m_source_origin += center.toQVector3D();
+    CGAL::Aff_transformation_3<MeshTypes::Kernel> translation(CGAL::Translation(), -center.toVector_3());
 
     //! Apply translation to CGAL mesh
     CGAL::Polygon_mesh_processing::transform(translation, m_original_representation);

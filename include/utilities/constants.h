@@ -1099,6 +1099,7 @@ class Constants {
             static const std::string kModifierEnabled;
             static const std::string kAlignedTransform;
             static const std::string kSourceDims;
+            static const std::string kSourceOrigin;
             static const std::string kTransform;
             static const std::string kTransforms;
             static const std::string kMeshType;
