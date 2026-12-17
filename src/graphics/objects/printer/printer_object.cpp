@@ -131,7 +131,7 @@ PrinterObject::OptimizationPointPick PrinterObject::pickOptimizationPoint(const 
     candidates.push_back({m_seams.custom_point_second_opt, m_seams.custom_point_second_guide,
                           PS::Optimizations::kCustomPointSecondXLocation,
                           PS::Optimizations::kCustomPointSecondYLocation,
-                          "Second Custom Point - seam placement on even numbered layers\nClick and drag to move."});
+                          "Second Custom Point - alternate seam placement\nClick and drag to move."});
 
     float nearest = std::numeric_limits<float>::infinity();
     OptimizationPointPick picked;
