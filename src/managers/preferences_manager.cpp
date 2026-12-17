@@ -154,13 +154,13 @@ QColor PreferencesManager::getVisualizationColor(VisualizationColors color) {
 void PreferencesManager::setVisualizationColor(QString name, QColor value) {
     m_visualization_qcolors[name.toStdString()] = value;
     m_dirty                                     = true;
+    emit visualizationColorsChanged();
 }
 
 QColor PreferencesManager::revertVisualizationColor(QString name) {
     VisualizationColors colorEnum;
     if (VisualizationColorFromName(name, colorEnum)) {
-        m_visualization_qcolors[name.toStdString()] = VisualizationColorsDefaults(colorEnum);
-        m_dirty                                     = true;
+        setVisualizationColor(name, VisualizationColorsDefaults(colorEnum));
     }
 
     return m_visualization_qcolors[name.toStdString()];
@@ -229,6 +229,7 @@ void PreferencesManager::setDefaultVisualizationColors(
 
         m_visualization_qcolors[color.first] = parsedColor;
     }
+    emit visualizationColorsChanged();
 }
 
 void PreferencesManager::importPreferences(QString filepath) {
@@ -340,6 +341,7 @@ void PreferencesManager::importPreferences(QString filepath) {
         emit massUnitChanged(m_mass_unit, oldMassUnit);
         emit rotationUnitChanged(m_rotation_unit);
         emit themeChanged();
+        emit visualizationColorsChanged();
         if (hasDisabledSettingVisibility) emit disabledSettingVisibilityChanged();
         emit anyUnitChanged();
 

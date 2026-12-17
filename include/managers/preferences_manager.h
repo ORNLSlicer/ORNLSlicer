@@ -241,6 +241,8 @@ class PreferencesManager : public QObject {
     std::map<std::string, std::string> getVisualizationHexColors();
 
    signals:
+    void visualizationColorsChanged();
+
     //! \brief Signal emitted when the import unit is changed
     void importUnitChanged(Distance new_value, Distance old_value);
 
