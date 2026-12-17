@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - run: nix flake check --all-systems --accept-flake-config
 
   linux:
@@ -54,12 +54,12 @@ jobs:
         with:
           lfs: 'true'
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Publish Nix build results to Cachix
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
           (github.event_name == 'release' && github.event.action == 'published')
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: ornl-slicer
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
@@ -123,12 +123,12 @@ jobs:
         with:
           lfs: 'true'
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Publish Nix build results to Cachix
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
           (github.event_name == 'release' && github.event.action == 'published')
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: ornl-slicer
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
