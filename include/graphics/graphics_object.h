@@ -199,6 +199,9 @@ class GraphicsObject : public QEnableSharedFromThis<GraphicsObject> {
     //! \brief Set the wireframe mode
     void setWireFrameMode(bool state);
 
+    //! \brief Sets the solid color of this object.
+    void setColor(QColor color);
+
     //! \brief Sets object transparency.
     //! \param trans: Value 0 - 255
     void setTransparency(uint trans);

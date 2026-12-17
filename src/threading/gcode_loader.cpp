@@ -249,6 +249,11 @@ QString GCodeLoader::additionalExportComments() {
     QString travelTypes  = openingDelim % "Travel Types:";
     QString travelColors = openingDelim % "Travel Colors:";
     for (const auto& color : PreferencesManager::getInstance()->getVisualizationHexColors()) {
+        VisualizationColors type;
+        if (VisualizationColorFromName(QString::fromStdString(color.first), type) &&
+            (type == VisualizationColors::kCustomIslandPoint || type == VisualizationColors::kCustomPathPoint ||
+             type == VisualizationColors::kCustomPoint || type == VisualizationColors::kSecondCustomPoint))
+            continue;
         travelTypes  = travelTypes % " " % QString::fromStdString(color.first);
         travelColors = travelColors % " " % QString::fromStdString(color.second).right(6);
     }

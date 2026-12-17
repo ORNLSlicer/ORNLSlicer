@@ -60,6 +60,10 @@ const std::vector<ExpectedVisualizationColor>& expectedVisualizationColors() {
         {ORNL::VisualizationColors::kHelicalInset, "HelicalInset", QColor(0, 204, 255, 255)},
         {ORNL::VisualizationColors::kHelicalInfill, "HelicalInfill", QColor(0, 255, 0, 255)},
         {ORNL::VisualizationColors::kConnection, "Connection", QColor(0, 250, 154, 255)},
+        {ORNL::VisualizationColors::kCustomIslandPoint, "Custom Island Point", QColor(0, 0, 255, 255)},
+        {ORNL::VisualizationColors::kCustomPathPoint, "Custom Path Point", QColor(0, 128, 0, 255)},
+        {ORNL::VisualizationColors::kCustomPoint, "Custom Point", QColor(0, 204, 255, 255)},
+        {ORNL::VisualizationColors::kSecondCustomPoint, "Second Custom Point", QColor(0, 255, 0, 255)},
     };
 
     return expected;

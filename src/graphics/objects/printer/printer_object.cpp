@@ -120,14 +120,18 @@ PrinterObject::OptimizationPointPick PrinterObject::pickOptimizationPoint(const 
                                                                           bool ortho) {
     QVector<OptimizationPointPick> candidates;
     candidates.push_back({m_seams.custom_island_opt, m_seams.custom_island_guide,
-                          PS::Optimizations::kCustomIslandXLocation, PS::Optimizations::kCustomIslandYLocation});
+                          PS::Optimizations::kCustomIslandXLocation, PS::Optimizations::kCustomIslandYLocation,
+                          "Custom Island Point - island ordering\nClick and drag to move."});
     candidates.push_back({m_seams.custom_path_opt, m_seams.custom_path_guide, PS::Optimizations::kCustomPathXLocation,
-                          PS::Optimizations::kCustomPathYLocation});
+                          PS::Optimizations::kCustomPathYLocation,
+                          "Custom Path Point - path ordering\nClick and drag to move."});
     candidates.push_back({m_seams.custom_point_opt, m_seams.custom_point_guide,
-                          PS::Optimizations::kCustomPointXLocation, PS::Optimizations::kCustomPointYLocation});
+                          PS::Optimizations::kCustomPointXLocation, PS::Optimizations::kCustomPointYLocation,
+                          "Custom Point - path start / seam placement\nClick and drag to move."});
     candidates.push_back({m_seams.custom_point_second_opt, m_seams.custom_point_second_guide,
                           PS::Optimizations::kCustomPointSecondXLocation,
-                          PS::Optimizations::kCustomPointSecondYLocation});
+                          PS::Optimizations::kCustomPointSecondYLocation,
+                          "Second Custom Point - seam placement on even numbered layers\nClick and drag to move."});
 
     float nearest = std::numeric_limits<float>::infinity();
     OptimizationPointPick picked;
@@ -244,11 +248,13 @@ QSharedPointer<SettingsBase> PrinterObject::getSettings() {
 
 void PrinterObject::createSeams() {
     const QColor island_color =
-        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kPerimeter);
-    const QColor path_color  = PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kSkin);
-    const QColor point_color = PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kInset);
+        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kCustomIslandPoint);
+    const QColor path_color =
+        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kCustomPathPoint);
+    const QColor point_color =
+        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kCustomPoint);
     const QColor second_point_color =
-        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kInfill);
+        PreferencesManager::getInstance()->getVisualizationColor(VisualizationColors::kSecondCustomPoint);
 
     m_seams.custom_island_opt       = QSharedPointer<SeamObject>::create(this->view(), island_color);
     m_seams.custom_path_opt         = QSharedPointer<SeamObject>::create(this->view(), path_color);
@@ -273,6 +279,21 @@ void PrinterObject::createSeams() {
     hideOptimizationAnchor(m_seams.custom_path_opt, m_seams.custom_path_guide);
     hideOptimizationAnchor(m_seams.custom_point_opt, m_seams.custom_point_guide);
     hideOptimizationAnchor(m_seams.custom_point_second_opt, m_seams.custom_point_second_guide);
+}
+
+void PrinterObject::updateOptimizationColors() {
+    auto preferences        = PreferencesManager::getInstance();
+    const auto paint_anchor = [&](const QSharedPointer<SeamObject>& marker, const QSharedPointer<GraphicsObject>& guide,
+                                  VisualizationColors color) {
+        const QColor value = preferences->getVisualizationColor(color);
+        marker->setColor(value);
+        guide->setColor(value);
+    };
+    paint_anchor(m_seams.custom_island_opt, m_seams.custom_island_guide, VisualizationColors::kCustomIslandPoint);
+    paint_anchor(m_seams.custom_path_opt, m_seams.custom_path_guide, VisualizationColors::kCustomPathPoint);
+    paint_anchor(m_seams.custom_point_opt, m_seams.custom_point_guide, VisualizationColors::kCustomPoint);
+    paint_anchor(m_seams.custom_point_second_opt, m_seams.custom_point_second_guide,
+                 VisualizationColors::kSecondCustomPoint);
 }
 
 bool PrinterObject::isTrueVolume() {
