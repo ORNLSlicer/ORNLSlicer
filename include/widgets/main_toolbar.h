@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAction>
+#include <QSharedPointer>
 #include <QTabBar>
 #include <QToolBar>
 
@@ -12,6 +13,8 @@
 #include "utilities/enums.h"
 
 namespace ORNL {
+class SettingsBase;
+
 /*!
  * \brief a widget that displays various controls for views in the program
  */
@@ -93,9 +96,8 @@ class MainToolbar : public QToolBar {
     //! \param status: if any layer-specific settings are available for display
     void setLayerSettingsRangeAbility(bool status);
 
-    //! \brief updates seams button from settings
-    //! \param setting_key: the new settings
-    void handleModifiedSetting(const QString& setting_key);
+    //! \brief updates the optimization points button from the effective selected settings
+    void updateOptimizationSettings(QSharedPointer<SettingsBase> settings);
 
     //! \brief updates the 2D g-code button without re-emitting the toggle signal
     //! \param status if the g-code view is using orthographic projection

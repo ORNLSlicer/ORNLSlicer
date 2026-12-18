@@ -19,6 +19,7 @@
 #include "graphics/objects/sphere/seam_object.h"
 #include "graphics/support/part_picker.h"
 #include "managers/preferences_manager.h"
+#include "optimizers/optimization_anchor.h"
 #include "utilities/constants.h"
 #include "utilities/enums.h"
 
@@ -40,24 +41,12 @@ QSharedPointer<GraphicsObject> createOptimizationGuide(BaseView* view, QColor co
     return guide;
 }
 
-bool usesSeamAttractorVector(const QSharedPointer<SettingsBase>& sb) {
-    const IslandOrderOptimization island_order =
-        static_cast<IslandOrderOptimization>(sb->setting<int>(PS::Optimizations::kIslandOrder));
-    const PathOrderOptimization path_order =
-        static_cast<PathOrderOptimization>(sb->setting<int>(PS::Optimizations::kPathOrder));
-    const PointOrderOptimization point_order =
-        static_cast<PointOrderOptimization>(sb->setting<int>(PS::Optimizations::kPointOrder));
-
-    return island_order == IslandOrderOptimization::kCustomPoint || path_order == PathOrderOptimization::kCustomPoint ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kPerimeterPathOrder)) ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kInsetPathOrder)) ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kSkinPathOrder)) ||
-           usesCustomPointLocation(point_order);
-}
-
 QVector3D optimizationGuideDirection(const QSharedPointer<SettingsBase>& sb) {
+    if (static_cast<SlicingMode>(sb->setting<int>(PS::Slicing::kSlicingMode)) == SlicingMode::kCylindrical)
+        return QVector3D(0.0f, 0.0f, 1.0f);
+
     QVector3D direction;
-    if (usesSeamAttractorVector(sb)) {
+    if (OptimizationAnchor::customLocations(sb).any()) {
         direction = QVector3D(sb->setting<float>(PS::Optimizations::kSeamAttractorVectorX),
                               sb->setting<float>(PS::Optimizations::kSeamAttractorVectorY),
                               sb->setting<float>(PS::Optimizations::kSeamAttractorVectorZ));
@@ -78,6 +67,9 @@ QVector3D optimizationPointTranslation(const QSharedPointer<SettingsBase>& sb, c
                                        const QString& y_setting, const QString& z_setting, float bed_z) {
     QVector3D translation(sb->setting<double>(x_setting), sb->setting<double>(y_setting),
                           sb->setting<double>(z_setting));
+    // Radial ordering uses these XY locations at each path's height.
+    if (static_cast<SlicingMode>(sb->setting<int>(PS::Slicing::kSlicingMode)) == SlicingMode::kCylindrical)
+        translation.setZ(0.0f);
 
     translation *= Constants::OpenGL::kObjectToView;
     translation.setZ(bed_z + translation.z());
@@ -190,18 +182,7 @@ void PrinterObject::updateSeams() {
         return;
     }
 
-    IslandOrderOptimization islandOrder =
-        static_cast<IslandOrderOptimization>(m_sb->setting<int>(PS::Optimizations::kIslandOrder));
-    PathOrderOptimization pathOrder =
-        static_cast<PathOrderOptimization>(m_sb->setting<int>(PS::Optimizations::kPathOrder));
-    PointOrderOptimization pointOrder =
-        static_cast<PointOrderOptimization>(m_sb->setting<int>(PS::Optimizations::kPointOrder));
-    const bool path_order_uses_custom =
-        pathOrder == PathOrderOptimization::kCustomPoint ||
-        optionalPathOrderUsesCustomLocation(m_sb->setting<int>(PS::Optimizations::kPerimeterPathOrder)) ||
-        optionalPathOrderUsesCustomLocation(m_sb->setting<int>(PS::Optimizations::kInsetPathOrder)) ||
-        optionalPathOrderUsesCustomLocation(m_sb->setting<int>(PS::Optimizations::kSkinPathOrder));
-    bool secondPointEnabled         = m_sb->setting<bool>(PS::Optimizations::kEnableSecondCustomLocation);
+    const auto locations            = OptimizationAnchor::customLocations(m_sb);
     const float bed_z               = this->printerCenter().z();
     const QVector3D guide_direction = optimizationGuideDirection(m_sb);
     const float max_printer_dimension =
@@ -209,7 +190,7 @@ void PrinterObject::updateSeams() {
     const float guide_length =
         std::max(kMinimumOptimizationGuideLength, max_printer_dimension * kOptimizationGuidePrinterScale);
 
-    if (islandOrder == IslandOrderOptimization::kCustomPoint) {
+    if (locations.island) {
         const QVector3D translation = optimizationPointTranslation(m_sb, PS::Optimizations::kCustomIslandXLocation,
                                                                    PS::Optimizations::kCustomIslandYLocation,
                                                                    PS::Optimizations::kCustomIslandZLocation, bed_z);
@@ -219,7 +200,7 @@ void PrinterObject::updateSeams() {
     }
     else { hideOptimizationAnchor(m_seams.custom_island_opt, m_seams.custom_island_guide); }
 
-    if (path_order_uses_custom) {
+    if (locations.path) {
         const QVector3D translation = optimizationPointTranslation(m_sb, PS::Optimizations::kCustomPathXLocation,
                                                                    PS::Optimizations::kCustomPathYLocation,
                                                                    PS::Optimizations::kCustomPathZLocation, bed_z);
@@ -229,7 +210,7 @@ void PrinterObject::updateSeams() {
     }
     else { hideOptimizationAnchor(m_seams.custom_path_opt, m_seams.custom_path_guide); }
 
-    if (usesCustomPointLocation(pointOrder)) {
+    if (locations.point) {
         const QVector3D translation = optimizationPointTranslation(m_sb, PS::Optimizations::kCustomPointXLocation,
                                                                    PS::Optimizations::kCustomPointYLocation,
                                                                    PS::Optimizations::kCustomPointZLocation, bed_z);
@@ -237,7 +218,7 @@ void PrinterObject::updateSeams() {
         showOptimizationAnchor(m_seams.custom_point_opt, m_seams.custom_point_guide, translation, guide_direction,
                                guide_length);
 
-        if (secondPointEnabled) {
+        if (locations.second_point) {
             const QVector3D secondTranslation = optimizationPointTranslation(
                 m_sb, PS::Optimizations::kCustomPointSecondXLocation, PS::Optimizations::kCustomPointSecondYLocation,
                 PS::Optimizations::kCustomPointSecondZLocation, bed_z);
