@@ -77,6 +77,39 @@ bool turnsExtruderOffBeforeZeroRpmWidthHeightArc() {
     return zero_rpm_arc.startsWith("M5 ;TURN EXTRUDER OFF\nG2") && !zero_rpm_arc.contains("M3");
 }
 
+bool pairsTamperWithExtrusion(bool enabled, bool width_height, bool arc) {
+    auto settings = writerSettings(1.0);
+    settings->setSetting(ORNL::PRS::Auxiliary::kEnableTamper, enabled);
+    settings->setSetting(ORNL::PRS::Auxiliary::kTampsPerMinute, 10);
+    settings->setSetting(ORNL::PS::SpecialModes::kEnableWidthHeight, width_height);
+    settings->setSetting(ORNL::PRS::MachineSpeed::kGearRatio, 1.0);
+    ORNL::JuggerBotWriter writer(ORNL::GcodeMetaList::MarlinMeta, settings);
+    writer.writeInitialSetup(0.0 * ORNL::mm, 0.0 * ORNL::mm, 0.0 * ORNL::mm, 0.0 * ORNL::mm, 1);
+    auto layer_settings = QSharedPointer<ORNL::SettingsBase>::create();
+    layer_settings->setSetting(ORNL::PS::SpecialModes::kEnableSpiralize, false);
+    writer.writeBeforeLayer(0, layer_settings);
+    const ORNL::Point start(0.0 * ORNL::mm, 0.0 * ORNL::mm);
+    const ORNL::Point end(1.0 * ORNL::mm, 0.0 * ORNL::mm);
+    const ORNL::Point center(0.5 * ORNL::mm, 0.0 * ORNL::mm);
+    auto move = [&]() {
+        return arc ? writer.writeArc(start, end, center, 180.0 * ORNL::degree, false, segmentSettings(120))
+                   : writer.writeLine(start, end, segmentSettings(120));
+    };
+    const QString on        = move();
+    const QString continued = move();
+    const QString off       = writer.writeAfterPath(ORNL::RegionType::kPerimeter);
+    const QString restarted = move();
+    const QString shutdown  = writer.writeShutdown();
+    if (enabled) {
+        return on.startsWith("M64 S10 ;TURN TAMPER ON\nM3") && !continued.contains("M64") &&
+               off.contains("M65 ;TURN TAMPER OFF\nM5") && restarted.startsWith("M64 S10 ;TURN TAMPER ON\nM3") &&
+               shutdown.contains("M65 ;TURN TAMPER OFF\nM5");
+    }
+    return on.contains("M3") && off.contains("M5") && shutdown.contains("M5") &&
+           !(on + continued + off + restarted + shutdown).contains("M64") &&
+           !(on + continued + off + restarted + shutdown).contains("M65");
+}
+
 bool annotatesConnectionLinesAndArcs() {
     auto settings = writerSettings(1.0);
     ORNL::JuggerBotWriter writer(ORNL::GcodeMetaList::MarlinMeta, settings);
@@ -98,6 +131,14 @@ int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
 
     bool passed = true;
+    for (bool enabled : {false, true}) {
+        for (bool width_height : {false, true}) {
+            for (bool arc : {false, true}) {
+                passed &= ORNL::Testing::expect(pairsTamperWithExtrusion(enabled, width_height, arc),
+                                                "Tamper commands must follow extruder transitions when enabled.");
+            }
+        }
+    }
     passed &= ORNL::Testing::expect(
         annotatesConnectionLinesAndArcs(),
         "Connection line/arc comments must retain overlapping modifiers and name the destination.");
