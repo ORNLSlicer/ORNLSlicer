@@ -718,6 +718,11 @@ void GraphicsObject::addToRenderQueue(QQueue<QSharedPointer<GraphicsObject>>& re
     else { renderQueue.prepend(this->sharedFromThis()); }
 }
 
+void GraphicsObject::setColor(QColor color) {
+    m_base_color = m_color = color;
+    this->paint(color);
+}
+
 void GraphicsObject::paint(QColor color) {
     this->paint(color, 0);
 }

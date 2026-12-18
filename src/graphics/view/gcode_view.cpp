@@ -82,6 +82,15 @@ GCodeView::GCodeView(QSharedPointer<SettingsBase> sb, QSharedPointer<GCodeInfoCo
     m_sb                      = sb;
     m_segment_info_control    = segmentInfoControl;
     m_use_true_segment_widths = PreferencesManager::getInstance()->getUseTrueWidthsPreference();
+    QObject::connect(PreferencesManager::getInstance().get(), &PreferencesManager::visualizationColorsChanged, this,
+                     [this]() {
+                         if (m_printer) {
+                             this->makeCurrent();
+                             m_printer->updateOptimizationColors();
+                             this->doneCurrent();
+                             this->update();
+                         }
+                     });
 }
 
 void GCodeView::zoomIn() {
@@ -469,6 +478,7 @@ void GCodeView::handleMouseMove(QPointF mouse_ndc_pos) {
     auto picked_seam =
         m_printer->pickOptimizationPoint(this->projectionMatrix(), this->viewMatrix(), mouse_ndc_pos, m_state.ortho);
     if (picked_seam.isValid()) {
+        this->setToolTip(picked_seam.tooltip);
         if (!m_gcode_object.isNull()) { m_gcode_object->highlightSegment(0); }
         if (!m_true_width_overlay_object.isNull()) { m_true_width_overlay_object->highlightSegment(0); }
 
@@ -477,6 +487,7 @@ void GCodeView::handleMouseMove(QPointF mouse_ndc_pos) {
         return;
     }
 
+    this->setToolTip(QString());
     this->setCursor(QCursor(Qt::ArrowCursor));
 
     if (m_gcode_object.isNull()) return;
