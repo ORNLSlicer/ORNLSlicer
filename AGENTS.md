@@ -36,7 +36,7 @@ These rules override everything else in this file when in conflict:
 **Goal: understand the problem and the codebase before producing a diff.**
 
 - State your plan in one or two sentences before editing. For anything non-trivial, produce a numbered list of steps with a verification check for each.
-- Read the files you will touch. Read the files that call the files you will touch. Use subagents for exploration so the main context stays clean.
+- Read the files you will touch. Read the files that call the files you will touch. Before renaming a method, search all references, including calls within its own file. Use subagents for exploration so the main context stays clean.
 - Match existing patterns in the codebase. If the project uses pattern X, use pattern X, even if you'd do it differently in a greenfield repo.
 - Surface assumptions out loud: "I'm assuming you want X, Y, Z. If that's wrong, say so." Do not bury assumptions inside the implementation.
 - If two approaches exist, present both with tradeoffs. Do not pick one silently. Exception: trivial tasks (typo, rename, log line) where the diff fits in one sentence.
@@ -196,6 +196,8 @@ When the user corrects your approach, append a one-line rule here before ending 
 - Build every selected test executable explicitly; CTest JSON can omit commands for unbuilt executables.
 - Keep the ARC companion requirement paired with its cached program through slicing, loading, and export; never re-read the generation checkbox to export an existing slice.
 - Use focused widgets for offscreen Qt tests; a full MainWindow creates 3D views that require initialized OpenGL contexts and printer objects, including during import and teardown.
+- Set nonzero printer dimensions before constructing or updating printer graphics in rendering test fixtures.
+- Trace per-layer adjustments when matching optimization visualization to slicing; radial slicing applies saved secondary custom locations even when their editors are disabled.
 - When using QComboBox::textActivated, preserve manual edits when the active item is reselected unless the user accepts applying it across categories.
 - Use integer, enum, or boolean settings in dropdown test fixtures; physical-value widgets can clamp or round raw values during construction.
 - Set Qt table selections with explicit `QItemSelectionModel` flags after synthetic modified key events; retained modifiers can make `selectRow()` toggle selection.

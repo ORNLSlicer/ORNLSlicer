@@ -1085,7 +1085,6 @@ void MainWindow::setupEvents() {
     connect(m_settingbar, &SettingBar::settingModified, m_part_widget, &PartWidget::handleModifiedSetting);
     connect(m_settingbar, &SettingBar::settingModified, m_gcode_widget, &GCodeWidget::handleModifiedSetting);
     connect(m_settingbar, &SettingBar::settingModified, m_layerbar, &LayerBar::handleModifiedSetting);
-    connect(m_settingbar, &SettingBar::settingModified, m_main_toolbar, &MainToolbar::handleModifiedSetting);
     connect(m_settingbar, &SettingBar::settingModified, this, &MainWindow::handleModifiedSetting);
     connect(m_settingbar, &SettingBar::settingModified, m_settings_overrides_window,
             &SettingsOverridesDialog::scheduleRefresh);
@@ -1093,6 +1092,8 @@ void MainWindow::setupEvents() {
             &PartView::updateOptimizationSettings);
     connect(m_settingbar, &SettingBar::selectedVisualizationSettingsChanged, m_gcode_widget->view(),
             &GCodeView::updateOptimizationSettings);
+    connect(m_settingbar, &SettingBar::selectedVisualizationSettingsChanged, m_main_toolbar,
+            &MainToolbar::updateOptimizationSettings);
     connect(m_part_widget->view(), &PartView::optimizationPointDragStarted, m_settingbar,
             &SettingBar::beginPairedGlobalSettingChange);
     connect(m_part_widget->view(), &PartView::optimizationPointDragged, m_settingbar,

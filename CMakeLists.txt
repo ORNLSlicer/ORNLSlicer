@@ -745,6 +745,17 @@ if(ORNLSLICER_BUILD_TESTS)
     target_link_libraries(${PROJECT_NAME}_main_toolbar_tests PRIVATE ${PROJECT_NAME}_obj)
     add_test(NAME main_toolbar_tests COMMAND ${PROJECT_NAME}_main_toolbar_tests)
 
+    add_executable(${PROJECT_NAME}_optimization_visualization_tests tests/optimization_visualization_tests.cpp)
+    target_include_directories(
+        ${PROJECT_NAME}_optimization_visualization_tests
+        PRIVATE
+            ${CMAKE_CURRENT_LIST_DIR}/include
+            ${CMAKE_CURRENT_BINARY_DIR}/generated/include
+            ${ORNLSLICER_INCLUDE_DIRS}
+    )
+    target_link_libraries(${PROJECT_NAME}_optimization_visualization_tests PRIVATE ${PROJECT_NAME}_obj)
+    add_test(NAME optimization_visualization_tests COMMAND ${PROJECT_NAME}_optimization_visualization_tests)
+
     add_executable(${PROJECT_NAME}_changelog_tests tests/changelog_tests.cpp)
     target_include_directories(
         ${PROJECT_NAME}_changelog_tests

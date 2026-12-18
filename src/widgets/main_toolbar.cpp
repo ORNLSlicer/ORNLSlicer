@@ -29,23 +29,13 @@
 #include "managers/preferences_manager.h"
 #include "managers/session_manager.h"
 #include "managers/settings/settings_manager.h"
+#include "optimizers/optimization_anchor.h"
 #include "part/part.h"
 #include "utilities/constants.h"
 #include "utilities/dialog_utils.h"
 #include "utilities/enums.h"
 
 namespace ORNL {
-namespace {
-bool usesCustomPathOrderLocation(const QSharedPointer<SettingsBase>& sb) {
-    const PathOrderOptimization path_order =
-        static_cast<PathOrderOptimization>(sb->setting<int>(PS::Optimizations::kPathOrder));
-
-    return path_order == PathOrderOptimization::kCustomPoint ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kPerimeterPathOrder)) ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kInsetPathOrder)) ||
-           optionalPathOrderUsesCustomLocation(sb->setting<int>(PS::Optimizations::kSkinPathOrder));
-}
-}  // namespace
 
 MainToolbar::MainToolbar(QWidget* parent) : m_parent(parent), QToolBar(parent) {
     setup();
@@ -122,7 +112,7 @@ void MainToolbar::setupSubWidgets() {
         m_optimization_points_user_toggled = true;
         emit showSeams(checked);
     });
-    handleModifiedSetting("");
+    updateOptimizationSettings(GSM->getGlobal());
 
     // Overhang Button
     m_overhang_action =
@@ -409,7 +399,6 @@ void MainToolbar::enableCorrectOptions() {
         m_layer_settings_range_action->setEnabled(false);
         m_overhang_action->setEnabled(false);
         m_billboarding_action->setEnabled(false);
-        m_seam_action->setEnabled(false);
         m_segment_info_action->setEnabled(true);
         m_2d_gcode_action->setEnabled(true);
         m_show_ghosts_action->setEnabled(true);
@@ -426,7 +415,6 @@ void MainToolbar::enableCorrectOptions() {
         m_2d_gcode_action->setEnabled(false);
         m_show_ghosts_action->setEnabled(false);
         m_export_gcode_action->setEnabled(false);
-        handleModifiedSetting("");  // Checks and sets seam button
     }
 }
 
@@ -526,15 +514,9 @@ void MainToolbar::syncOptimizationPointVisibility() {
     emit showSeams(m_seam_action->isEnabled() && m_seam_action->isChecked());
 }
 
-void MainToolbar::handleModifiedSetting(const QString& setting_key) {
-    IslandOrderOptimization islandOrder =
-        static_cast<IslandOrderOptimization>(GSM->getGlobal()->setting<int>(PS::Optimizations::kIslandOrder));
-    PointOrderOptimization pointOrder =
-        static_cast<PointOrderOptimization>(GSM->getGlobal()->setting<int>(PS::Optimizations::kPointOrder));
-
+void MainToolbar::updateOptimizationSettings(QSharedPointer<SettingsBase> settings) {
     // Disable button.
-    if (islandOrder != IslandOrderOptimization::kCustomPoint && !usesCustomPathOrderLocation(GSM->getGlobal()) &&
-        !usesCustomPointLocation(pointOrder)) {
+    if (!OptimizationAnchor::customLocations(settings).any()) {
         m_seam_action->setDisabled(true);
         m_seam_action->setToolTip("Custom optimization points are not set");
         if (m_seam_action->isChecked()) {

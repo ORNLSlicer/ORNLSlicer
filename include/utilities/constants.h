@@ -220,6 +220,7 @@ class Constants {
            public:
             static const QString kEnableTamper;
             static const QString kTamperVoltage;
+            static const QString kTampsPerMinute;
         };
 
         class MachineSpeed {
