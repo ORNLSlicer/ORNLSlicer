@@ -10,9 +10,29 @@ Release versions follow the project's
 ### Added
 
 - Added opt-in perimeter-crossing avoidance under Profile > Travel, with default-bead-width clearance outside printed beads, travel along completed contours into adjacent insets, simplified detours constrained to the configured build volume, preserved travel endpoints and lift/retraction behavior, and per-layer routing diagnostics.
+
+### Fixed
+
+- Fixed STEP bodies and floating settings meshes moving when reopening projects with a different STEP STL tolerance by preserving their CAD reference centers. Existing projects must be opened at their original tolerance and saved from their correct placement with the fixed version to acquire this metadata.
+- Fixed a crash when deselecting a disabled parented settings region, and preserved modifier activation when detaching settings and clipping meshes.
+
+---
+
+## 2.3.0 - 2026-11-20
+
+### Release highlights
+
+- Added a live Settings Overrides window to inspect, filter, and export part and layer overrides, with visual indicators beside global settings.
+- Added optional Arc Specialties weld schedule generation with regional controls for gas timing, startup, welding, and crater fill.
+- Added undoable parent/child mesh controls and modifiers scoped to their parent, with more reliable preservation of relationships, transforms, and settings across project operations.
+- Introduced explicit Light Mode and Dark Mode, with consistent fonts, clearer toolbar icons, and improved readability throughout dialogs and settings.
+- Fixed missing supports beneath arches and sloped overhangs, corrected STEP imports for touching solids and internal voids, and improved G-code export reliability.
+
+### Added
+
+- Added a live Settings Overrides window to inspect, filter, navigate, copy, and export project part and layer overrides, with inherited values and inactive-feature explanations.
 - Added optional Arc Specialties weld schedule generation with collapsible regional forms for gas timing, startup, welding, and crater fill ([#350](https://github.com/ORNLSlicer/ORNLSlicer/pull/350)).
 - Added an optional prompt under Preferences > Settings to apply a selected settings file to all categories it contains; the preference is disabled by default.
-- Added parent assignment, detachment, modifier activation, and undoable hierarchy controls, with an Applies to column showing modifier targets.
 - Added parent assignment, detachment, modifier activation, and undoable hierarchy controls, with an Applies to column showing modifier targets ([#373](https://github.com/ORNLSlicer/ORNLSlicer/pull/373)).
 - Added cube and stacked-layer icons beside global settings to distinguish part and layer overrides, showing both when both apply.
 - Added a Starting Layer Number setting under Printer > G-Code for continuation builds, with consistent layer, bead, block, and individual-layer export numbering ([#347](https://github.com/ORNLSlicer/ORNLSlicer/issues/347)).
@@ -22,8 +42,6 @@ Release versions follow the project's
 - Changed generated Arc Specialties weld schedules to use in/min for wire-feed speeds and mm/min for startup travel override and regional travel speeds, matching metric motion feedrates ([#350](https://github.com/ORNLSlicer/ORNLSlicer/pull/350)).
 - Changed the GUI to bundled Noto Sans with 9 pt regular controls and semibold regional form headings, and arranged weld schedule gas timing settings one per row ([#350](https://github.com/ORNLSlicer/ORNLSlicer/pull/350)).
 - Changed UI theme choices to Light Mode and Dark Mode, with consistent palettes for standalone Qt dialogs and calculators and readable status, help, and selection colors. Existing System (default) preferences now select Light Mode; saved Dark Mode preferences are preserved.
-- Changed child clipping and settings meshes to affect only their immediate parent when it is a build object; enabled unparented modifiers remain global.
-- Changed default parent deletion to remove its hierarchy; Delete Object(s), Keep Children preserves descendants and leaves modifiers whose target changes inactive.
 - Changed child clipping and settings meshes to affect only their immediate parent when it is a build object; enabled unparented modifiers remain global ([#373](https://github.com/ORNLSlicer/ORNLSlicer/pull/373)).
 - Changed default parent deletion to remove its hierarchy; Delete Object(s), Keep Children preserves descendants and leaves modifiers whose target changes inactive ([#373](https://github.com/ORNLSlicer/ORNLSlicer/pull/373)).
 - Changed individual-layer export to a disabled-by-default setting under Experimental > File Output. Enable Individual Layer Export before slicing to prepare separate layer files; reopened G-code must be re-sliced to export individual layers.
@@ -38,8 +56,6 @@ Release versions follow the project's
 - Fixed changing themes before a 3D view is initialized by deferring OpenGL background updates until rendering.
 - Fixed missing supports beneath arches and sloped overhangs while preserving the configured XY clearance and generating continuous support interfaces.
 - Fixed ESAM (Arc Specialties) helical torch orientation after arc-length offsets so the torch remains normal to the surface ([#372](https://github.com/ORNLSlicer/ORNLSlicer/issues/372)).
-- Fixed parent/child links, transforms, mesh roles, and layer overrides being lost or desynchronized during project save/load, duplication, instance changes, reload/replacement, reset, and undo.
-- Fixed settings-region conflicts being missed on elevated or rotated slices and allowing stale results to be exported; conflicts now identify both meshes, their target, and the slice.
 - Fixed parent/child links, transforms, mesh roles, and layer overrides being lost or desynchronized during project save/load, duplication, instance changes, reload/replacement, reset, and undo ([#373](https://github.com/ORNLSlicer/ORNLSlicer/pull/373)).
 - Fixed settings-region conflicts being missed on elevated or rotated slices and allowing stale results to be exported; conflicts now identify both meshes, their target, and the slice ([#373](https://github.com/ORNLSlicer/ORNLSlicer/pull/373)).
 - Fixed generated G-code containing embedded standalone layer programs and export-only markers, including when individual-layer export is enabled.

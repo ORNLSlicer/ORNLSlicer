@@ -140,7 +140,14 @@ void PartControl::modelParentingUpdate(QSharedPointer<PartMetaItem> pm) {
             tree_item->addChild(child_item);
         }
     }
-    tree_item->addContainer(m_tree_widget, 0);
+    // Moving a row removes Qt's index widgets for its entire subtree.
+    QStack<PartControlTreeItem*> rows;
+    rows.push(tree_item);
+    while (!rows.isEmpty()) {
+        auto* row = rows.pop();
+        row->addContainer(m_tree_widget, 0);
+        for (int i = 0; i < row->childCount(); ++i) rows.push(static_cast<PartControlTreeItem*>(row->child(i)));
+    }
     refreshModifierScopes();
 }
 

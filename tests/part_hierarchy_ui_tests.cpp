@@ -97,6 +97,22 @@ int main(int argc, char* argv[]) {
     expect(triggerAction(menu, clipper, "Assign Parent", "Parent A"), "Assign Parent must offer a valid build parent.");
     expect(clipper->parent() == parent && row(clipper)->parent() == row(parent) && row(clipper)->text(1) == "Parent A",
            "Assign Parent must update both the hierarchy and the visible scope.");
+    settings->setSelected(true);
+    expect(triggerAction(menu, settings, "Assign Parent", "Parent A"), "Settings region must accept a parent.");
+    expect(triggerAction(menu, settings, "Disable Modifier(s)"), "Settings region must allow disabling.");
+    // Row widgets removed during parenting are deleted after the menu closes.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    settings->setSelected(false);
+    control.setFloatingStatus(settings->part()->name(), false);
+    control.setOutsideStatus(settings->part()->name(), false);
+    expect(row(settings)->parent() == row(parent) && row(settings)->text(1) == "Inactive",
+           "Deselecting a disabled parented settings region must retain a usable row widget.");
+    expect(triggerAction(menu, settings, "Detach from Parent"), "Disabled settings regions must allow detaching.");
+    expect(settings->parent().isNull() && !settings->part()->modifierEnabled() && row(settings)->text(1) == "Inactive",
+           "Detaching a disabled settings region must keep it visibly inactive.");
+    undo.undo();
+    undo.undo();
+    undo.undo();
     parent->setMeshType(ORNL::MeshType::kClipping);
     expect(row(clipper)->text(1) == "Inactive" && row(clipper)->toolTip(1).contains("not a build mesh"),
            "Changing a build parent to a modifier must immediately mark its child inactive.");

@@ -1109,6 +1109,7 @@ const std::string Constants::Settings::Session::kParent              = "parent";
 const std::string Constants::Settings::Session::kModifierEnabled     = "modifier_enabled";
 const std::string Constants::Settings::Session::kAlignedTransform    = "aligned_transform";
 const std::string Constants::Settings::Session::kSourceDims          = "source_dim";
+const std::string Constants::Settings::Session::kSourceOrigin        = "source_origin";
 const std::string Constants::Settings::Session::kTransform           = "transform";
 const std::string Constants::Settings::Session::kTransforms          = "transforms";
 const std::string Constants::Settings::Session::kMeshType            = "mesh_type";

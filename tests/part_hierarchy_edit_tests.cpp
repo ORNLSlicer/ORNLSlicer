@@ -172,10 +172,11 @@ bool keepChildrenScope() {
                                         clipper->part()->modifierEnabled() && settings->part()->modifierEnabled(),
                                     "Undo must restore modifier scope and activation.");
     scene.undo.redo();
+    scene.model->setModifiersEnabled({settings}, true);
     passed &= ORNL::Testing::expect(
         scene.model->reparentItems({clipper}, other) && linked(clipper, other) && clipper->part()->modifierEnabled() &&
             scene.model->reparentItems({settings}, nullptr) && settings->part()->modifierEnabled(),
-        "Explicit assignment and detach must reactivate surviving modifiers.");
+        "Explicit assignment and enabling must reactivate surviving modifiers.");
     scene.undo.undo();
     scene.undo.undo();
     passed &= ORNL::Testing::expect(!clipper->part()->modifierEnabled() && !settings->part()->modifierEnabled(),
@@ -194,6 +195,36 @@ bool keepChildrenScope() {
         ORNL::Testing::expect(linked(parent, grandparent) && linked(clipper, parent) && linked(settings, parent) &&
                                   clipper->part()->modifierEnabled() && settings->part()->modifierEnabled(),
                               "Undoing nested deletion must restore the original active ownership.");
+    return passed;
+}
+
+bool detachPreservesActivation() {
+    bool passed = true;
+    for (auto type : {ORNL::MeshType::kSettings, ORNL::MeshType::kClipping}) {
+        for (bool enabled : {false, true}) {
+            Scene scene;
+            auto parent   = scene.add("parent");
+            auto modifier = scene.add("modifier", type);
+            parent->adoptChild(modifier);
+            modifier->part()->setModifierEnabled(enabled);
+            passed &= ORNL::Testing::expect(scene.model->reparentItems({modifier}, nullptr) &&
+                                                modifier->parent().isNull() && modifier->part()->parent().isNull() &&
+                                                modifier->part()->modifierEnabled() == enabled,
+                                            "Detaching must preserve modifier activation.");
+            scene.undo.undo();
+            passed &= ORNL::Testing::expect(linked(modifier, parent) && modifier->part()->modifierEnabled() == enabled,
+                                            "Undoing detach must restore the parent and activation.");
+            scene.undo.redo();
+            passed &=
+                ORNL::Testing::expect(modifier->parent().isNull() && modifier->part()->modifierEnabled() == enabled,
+                                      "Redoing detach must preserve modifier activation.");
+            const int count = scene.undo.count();
+            scene.model->reparentItems({modifier}, nullptr);
+            passed &=
+                ORNL::Testing::expect(scene.undo.count() == count && modifier->part()->modifierEnabled() == enabled,
+                                      "Detaching an unparented modifier must do nothing.");
+        }
+    }
     return passed;
 }
 
@@ -333,6 +364,7 @@ int main(int argc, char* argv[]) {
     bool passed = reparentUndo();
     passed &= deletionUndo();
     passed &= keepChildrenScope();
+    passed &= detachPreservesActivation();
     passed &= deletedModifierClipboard();
     passed &= duplicateHierarchies();
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;

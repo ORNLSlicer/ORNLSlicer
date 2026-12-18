@@ -98,6 +98,9 @@ class MeshBase {
     //! \brief Gets the source dimensions before alignment or live transformations.
     Distance3D sourceDimensions() const;
 
+    //! \brief Gets the CAD-space origin used to center the source vertices.
+    QVector3D sourceOrigin() const;
+
     //! \brief Scale mesh to fit within a given volume.
     //! \param bounds: the dimensions to scale to
     void scale(Distance3D bounds);
@@ -282,6 +285,9 @@ class MeshBase {
 
     //! \brief Cumulative transformation baked into the aligned vertices.
     QMatrix4x4 m_alignment_transformation;
+
+    //! \brief Translations subtracted from the source geometry while centering.
+    QVector3D m_source_origin;
 
     //! \brief List of Transformation matrix which defines Translation, Rotation, and Scale.
     QVector<QMatrix4x4> m_all_transformations;
