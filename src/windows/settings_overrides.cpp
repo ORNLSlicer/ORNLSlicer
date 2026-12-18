@@ -472,7 +472,9 @@ void SettingsOverridesDialog::refresh() {
                         (contexts.size() > 1 || !context.target.isNull() ? context_scope + ": " : QString()) +
                         "Source: " + source + "\nValue: " + text);
                     QString reason;
-                    if (modifier_disabled)
+                    if (part->getMeshType() == MeshType::kReference)
+                        reason = "Reference geometry is not sliced.";
+                    else if (modifier_disabled)
                         reason = "The owning modifier is disabled.";
                     else if (!later_source.isEmpty() && context.effective.setting<fifojson>(key) != entry.value())
                         reason = "Overridden by " + later_source + ".";
@@ -533,11 +535,11 @@ void SettingsOverridesDialog::refresh() {
                 m_table->item(row, 3)->setData(PartIdRole, part->getId());
                 m_table->item(row, 3)->setData(LowRole, low);
                 m_table->item(row, 3)->setData(HighRole, high);
-                m_table->item(row, 3)->setData(NavigableSettingRole,
-                                               metadata_it != master.end() &&
-                                                   metadata.value(Constants::Settings::Master::kLocal, false) &&
-                                                   part->getMeshType() != MeshType::kClipping &&
-                                                   (low < 0 || part->getMeshType() == MeshType::kBuild));
+                m_table->item(row, 3)->setData(
+                    NavigableSettingRole,
+                    metadata_it != master.end() && metadata.value(Constants::Settings::Master::kLocal, false) &&
+                        part->getMeshType() != MeshType::kClipping && part->getMeshType() != MeshType::kReference &&
+                        (low < 0 || part->getMeshType() == MeshType::kBuild));
                 m_table->item(row, 3)->setData(IdentityRole, part->getId().toString() + "/" + QString::number(low) +
                                                                  "/" + QString::number(high) + "/" + key);
                 m_table->item(row, 3)->setToolTip(values.at(3) + "\n" + key);

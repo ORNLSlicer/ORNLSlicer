@@ -1,0 +1,52 @@
+{
+    "units": "mm",
+    "sectors": 32,
+    "y_to_x_radius": 0.75,
+    "pocket_z_radius": [
+        [
+            6.0,
+            10.0
+        ],
+        [
+            14.0,
+            18.0
+        ],
+        [
+            24.0,
+            22.0
+        ],
+        [
+            36.0,
+            24.0
+        ]
+    ],
+    "expected_bounds_mm": [
+        [
+            -22.0,
+            -16.5,
+            6.0
+        ],
+        [
+            22.0,
+            16.5,
+            24.0
+        ]
+    ],
+    "meshes": {
+        "mold": {
+            "vertices": 194,
+            "triangles": 384,
+            "volume_mm3": 202363.17964241817
+        },
+        "blank": {
+            "vertices": 8,
+            "triangles": 12,
+            "volume_mm3": 52500.0
+        },
+        "expected_cavity": {
+            "vertices": 98,
+            "triangles": 192,
+            "volume_mm3": 13166.255652224465
+        }
+    }
+}
