@@ -7,6 +7,10 @@ Release versions follow the project's
 
 ## Unreleased
 
+### Added
+
+- Added opt-in perimeter-crossing avoidance under Profile > Travel, with default-bead-width clearance outside printed beads, travel along completed contours into adjacent insets, simplified detours constrained to the configured build volume, preserved travel endpoints and lift/retraction behavior, and per-layer routing diagnostics.
+
 ### Fixed
 
 - Fixed STEP bodies and floating settings meshes moving when reopening projects with a different STEP STL tolerance by preserving their CAD reference centers. Existing projects must be opened at their original tolerance and saved from their correct placement with the fixed version to acquire this metadata.
