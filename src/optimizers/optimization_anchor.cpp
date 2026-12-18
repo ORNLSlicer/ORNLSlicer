@@ -101,6 +101,17 @@ Point customOrderPoint(const QSharedPointer<SettingsBase>& sb, const Plane& slic
 }  // namespace
 
 namespace OptimizationAnchor {
+CustomLocations customLocations(const QSharedPointer<SettingsBase>& sb) {
+    const auto mode   = static_cast<SlicingMode>(sb->setting<int>(PS::Slicing::kSlicingMode));
+    const bool planar = mode == SlicingMode::kPlanar;
+    const bool radial = mode == SlicingMode::kCylindrical &&
+                        static_cast<CylindricalPathPattern>(sb->setting<int>(PS::Slicing::kCylindricalPathPattern)) ==
+                            CylindricalPathPattern::kRadial;
+    const bool point  = (planar || radial) && usesCustomPointOrderLocation(sb);
+    return {planar && usesCustomIslandLocation(sb), planar && usesCustomPathLocation(sb), point,
+            point && sb->setting<bool>(PS::Optimizations::kEnableSecondCustomLocation)};
+}
+
 Point customIslandOrderPoint(const QSharedPointer<SettingsBase>& sb, const Plane& slicing_plane,
                              const Point& optimization_shift) {
     return customOrderPoint(sb, slicing_plane, optimization_shift, usesCustomIslandLocation(sb),
