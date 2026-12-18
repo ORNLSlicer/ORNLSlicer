@@ -50,6 +50,7 @@ MeshBase::MeshBase(const QSharedPointer<MeshBase> mesh) {
     m_faces_original = m_faces_aligned = mesh->m_faces_aligned;
     m_transformation                   = mesh->m_transformation;
     m_alignment_transformation         = mesh->m_alignment_transformation;
+    m_source_origin                    = mesh->m_source_origin;
     m_dimensions                       = mesh->m_dimensions;
     m_original_dimensions              = mesh->m_original_dimensions;
     m_min                              = mesh->m_min;
@@ -187,6 +188,12 @@ void MeshBase::restoreTransformation(const QMatrix4x4& aligned, const QMatrix4x4
     this->alignAxis(current);
     this->setTransformation(current);
     m_all_transformations = history;
+}
+
+QVector3D MeshBase::sourceOrigin() const {
+    QVector3D residual;
+    for (const MeshVertex& vertex : m_vertices_original) { residual += vertex.location; }
+    return m_source_origin + residual / float(m_vertices_original.size());
 }
 
 Distance3D MeshBase::sourceDimensions() const {
