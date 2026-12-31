@@ -65,6 +65,10 @@ class PartMetaItem : public QObject, public QEnableSharedFromThis<PartMetaItem> 
     //! \brief Gets the mesh type.
     MeshType meshType();
 
+    //! \brief Sets model visibility without changing its slicing role.
+    void setVisible(bool visible);
+    bool isVisible() const;
+
     //! \brief Sets the transparency.
     void setTransparency(uint val);
     //! \brief Gets the transparency.

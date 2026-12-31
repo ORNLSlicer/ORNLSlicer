@@ -29,6 +29,7 @@
 #include "utilities/enums.h"
 #include "widgets/part_widget/model/part_meta_item.h"
 #include "widgets/part_widget/model/part_meta_model.h"
+#include "windows/dialogs/boolean_operation_dialog.h"
 
 namespace ORNL {
 namespace {
@@ -42,6 +43,8 @@ QString meshTypeText(MeshType type) {
             return "Setting";
         case MeshType::kSupport:
             return "Support";
+        case MeshType::kReference:
+            return "Reference";
     }
 
     return "Unknown";
@@ -131,10 +134,17 @@ RightClickMenu::RightClickMenu(QWidget* parent) : QMenu(("Context menu"), parent
 }
 
 void RightClickMenu::setupActions() {
-    m_info_action                 = new QAction("Info", this);
-    m_switch_to_build_action      = new QAction("Switch to Build", this);
-    m_switch_to_clipper_action    = new QAction("Switch to Clipper", this);
-    m_switch_to_setting_action    = new QAction("Switch to Setting", this);
+    m_info_action                = new QAction("Info", this);
+    m_switch_to_build_action     = new QAction("Switch to Build", this);
+    m_switch_to_clipper_action   = new QAction("Switch to Clipper", this);
+    m_switch_to_setting_action   = new QAction("Switch to Setting", this);
+    m_switch_to_reference_action = new QAction("Switch to Reference", this);
+    m_switch_to_reference_action->setToolTip("Use as reference geometry without generating toolpaths.");
+    m_show_model_action = new QAction("Show Model", this);
+    m_show_model_action->setCheckable(true);
+    m_show_model_action->setToolTip("Show this model in Object View and reference geometry in GCode View.");
+    m_union_action = new QAction("Union Selected Models", this);
+    m_union_action->setToolTip("Create a build model from the combined volume; keep the originals as references.");
     m_lock_part_action            = new QAction("Toggle Part Lock(s)", this);
     m_set_instances_action        = new QAction("Set Number of Instances", this);
     m_reset_transformation_action = new QAction("Reset Transformation", this);
@@ -146,6 +156,20 @@ void RightClickMenu::setupActions() {
     m_detach_action               = new QAction("Detach from Parent", this);
     m_enable_modifier_action      = new QAction("Enable Modifier(s)", this);
     m_disable_modifier_action     = new QAction("Disable Modifier(s)", this);
+    m_info_action->setToolTip("Show the model's source file, mesh role, triangle count, and dimensions.");
+    m_switch_to_build_action->setToolTip("Generate toolpaths for the selected models.");
+    m_switch_to_clipper_action->setToolTip(
+        "Use the selected models to remove material from build objects during slicing.");
+    m_switch_to_setting_action->setToolTip("Use the selected models as regions with different slicing settings.");
+    m_lock_part_action->setToolTip("Lock or unlock the selected models to prevent or allow movement in Object View.");
+    m_set_instances_action->setToolTip("Add or remove copies of this object to reach the chosen instance count.");
+    m_reset_transformation_action->setToolTip(
+        "Restore the selected models to their original position, rotation, and scale.");
+    m_rename_part_action->setToolTip("Change this object's name in the project.");
+    m_replace_part_action->setToolTip("Choose a different model file to replace this object's geometry.");
+    m_reload_part_action->setToolTip("Reload the selected models from their source files.");
+    m_delete_part_action->setToolTip("Delete the selected objects and all of their children from the project.");
+    m_disable_modifier_action->setToolTip("Stop applying the selected clipping or settings modifiers during slicing.");
     m_delete_keep_children_action->setToolTip(
         "Keep children in place; modifiers whose target changes become inactive.");
     m_detach_action->setToolTip(
@@ -156,6 +180,7 @@ void RightClickMenu::setupActions() {
     m_switch_to_build_action->setIcon(QIcon(":/icons/print_head.png"));
     m_switch_to_clipper_action->setIcon(QIcon(":/icons/clip.png"));
     m_switch_to_setting_action->setIcon(QIcon(":/icons/settings_black.png"));
+    m_switch_to_reference_action->setIcon(QIcon(":/icons/model_ghosts_black.png"));
     m_lock_part_action->setIcon(QIcon(":/icons/lock.png"));
     m_set_instances_action->setIcon(QIcon(":/icons/copy_black.png"));
     m_reset_transformation_action->setIcon(QIcon(":/icons/restore.png"));
@@ -169,9 +194,27 @@ void RightClickMenu::setupActions() {
     this->addAction(m_switch_to_build_action);
     this->addAction(m_switch_to_clipper_action);
     this->addAction(m_switch_to_setting_action);
+    this->addAction(m_switch_to_reference_action);
+    this->addAction(m_show_model_action);
+    this->addSeparator();
+    this->addAction(m_union_action);
+    auto* status       = new QWidgetAction(this);
+    auto* status_label = new QLabel(this);
+    status_label->setTextFormat(Qt::PlainText);
+    status_label->setMargin(6);
+    status_label->setStyleSheet("border: none; background: transparent;");
+    status->setDefaultWidget(status_label);
+    m_boolean_status_action = status;
+    this->addAction(status);
+    m_subtract_menu = this->addMenu("Subtract Selected Models From");
+    m_subtract_menu->setToolTipsVisible(true);
+    m_subtract_menu->setToolTip("Choose the model to keep, then subtract all other selected models from it.");
+    m_subtract_menu->menuAction()->setToolTip(m_subtract_menu->toolTip());
     this->addSeparator();
     m_parent_menu = this->addMenu("Assign Parent");
     m_parent_menu->setToolTipsVisible(true);
+    m_parent_menu->menuAction()->setToolTip(
+        "Choose a parent for the selected objects while keeping their current positions.");
     this->addAction(m_detach_action);
     this->addAction(m_enable_modifier_action);
     this->addAction(m_disable_modifier_action);
@@ -187,6 +230,8 @@ void RightClickMenu::setupActions() {
     this->addSeparator();
 
     m_transparency_menu = new QMenu("Transparency", this);
+    m_transparency_menu->setToolTipsVisible(true);
+    m_transparency_menu->menuAction()->setToolTip("Adjust how transparent the selected models appear.");
     m_transparency_menu->setIcon(QIcon(":/icons/transparency_black.png"));
     m_transparency_menu->setStyleSheet("QMenu{padding: 5px;}");
     this->addMenu(m_transparency_menu);
@@ -198,16 +243,21 @@ void RightClickMenu::setupActions() {
     m_transparency_slider->setValue(0);
     m_transparency_slider->setMinimumSize(m_transparency_menu->size());
     m_transparency_slider->setTracking(true);
+    m_transparency_slider->setToolTip(
+        "Drag right to make the selected models more transparent; drag left to make them more opaque.");
+    m_widget_action->setToolTip(m_transparency_slider->toolTip());
     m_widget_action->setDefaultWidget(m_transparency_slider);
     m_transparency_menu->addAction(m_widget_action);
 
     m_wireframe_action = new QAction("Show wireframe", this);
+    m_wireframe_action->setToolTip("Show only the triangle edges of the selected models.");
     m_wireframe_action->setIcon(QIcon(":/icons/vector_triangle_black.png"));
     m_wireframe_action->setCheckable(true);
     m_wireframe_action->setChecked(false);
     this->addAction(m_wireframe_action);
 
     m_solidwireframe_action = new QAction("Show solid wireframe", this);
+    m_solidwireframe_action->setToolTip("Show triangle edges over the solid surfaces of the selected models.");
     m_solidwireframe_action->setIcon(QIcon(":/icons/vector_triangle_black_solid.png"));
     m_solidwireframe_action->setCheckable(true);
     m_solidwireframe_action->setChecked(false);
@@ -239,6 +289,17 @@ void RightClickMenu::setupEvents() {
         m_switch_to_clipper_action->setDisabled(false);
 
         for (auto item : m_selected_items) { item->setMeshType(MeshType::kSettings); }
+    });
+
+    connect(m_switch_to_reference_action, &QAction::triggered, this, [this]() {
+        for (auto item : m_selected_items) { item->setMeshType(MeshType::kReference); }
+    });
+    connect(m_show_model_action, &QAction::triggered, this, [this](bool visible) {
+        for (auto item : m_selected_items) { item->setVisible(visible); }
+    });
+    connect(m_union_action, &QAction::triggered, this, [this]() {
+        if (m_selected_items.isEmpty()) return;
+        runBoolean(MeshBoolean::Operation::kUnion, m_selected_items.first());
     });
 
     connect(m_lock_part_action, &QAction::triggered, this, [this]() {
@@ -364,6 +425,7 @@ void RightClickMenu::show(const QPointF& pos, QList<QSharedPointer<PartMetaItem>
     m_selected_items = items;
     this->disableActions();
     this->updateParentActions();
+    this->updateBooleanActions();
 
     // Must be updated each time a right click occurs in case you switch from one object to another
     // suppress signals since nothing has actually changed
@@ -398,12 +460,57 @@ void RightClickMenu::updateParentActions() {
         if (!valid) continue;
 
         auto* action = m_parent_menu->addAction(candidate->part()->name());
+        action->setToolTip(QString("Assign %1 as the parent while keeping the selected objects in place.")
+                               .arg(candidate->part()->name()));
         connect(action, &QAction::triggered, this, [this, candidate]() {
             if (!m_selected_items.isEmpty())
                 m_selected_items.first()->model()->reparentItems(m_selected_items, candidate);
         });
     }
     m_parent_menu->setEnabled(!m_parent_menu->actions().isEmpty());
+}
+
+void RightClickMenu::updateBooleanActions() {
+    m_subtract_menu->clear();
+    QString reason;
+    if (m_selected_items.size() < 2) reason = "Select at least two models for boolean operations";
+    for (const auto& item : m_selected_items) {
+        if (!reason.isEmpty()) break;
+        if (!item->part()->rootMesh()->isClosed())
+            reason = item->part()->name() + ": boolean operations require a closed solid";
+        else if (item->meshType() != MeshType::kBuild && item->meshType() != MeshType::kReference)
+            reason = item->part()->name() + ": switch to Build or Reference for boolean operations";
+        else if (!item->part()->subMeshes().isEmpty())
+            reason = item->part()->name() + ": boolean operations do not support submeshes";
+    }
+    const bool enabled = reason.isEmpty();
+    static_cast<QLabel*>(static_cast<QWidgetAction*>(m_boolean_status_action)->defaultWidget())->setText(reason);
+    m_boolean_status_action->setVisible(!enabled);
+    m_union_action->setEnabled(enabled);
+    m_subtract_menu->setEnabled(enabled);
+    if (!enabled) return;
+
+    for (const auto& target : m_selected_items) {
+        auto* action = m_subtract_menu->addAction(target->part()->name());
+        action->setToolTip(QString("Keep %1 minus the other selected models; retain originals as references.")
+                               .arg(target->part()->name()));
+        connect(action, &QAction::triggered, this,
+                [this, target]() { runBoolean(MeshBoolean::Operation::kDifference, target); });
+    }
+}
+
+void RightClickMenu::runBoolean(MeshBoolean::Operation operation, QSharedPointer<PartMetaItem> target) {
+    const auto model = target->model();
+    QString error;
+    const auto input = model->prepareBooleanItems(m_selected_items, target, &error);
+    if (!input.meshes.isEmpty()) {
+        BooleanOperationDialog dialog(parentWidget() ? parentWidget()->window() : nullptr);
+        auto mesh = dialog.compute(input.meshes, operation, &error);
+        if (!mesh.isNull()) model->finishBooleanItems(input, operation, mesh, &error);
+    }
+    if (!error.isEmpty())
+        QMessageBox::warning(this, operation == MeshBoolean::Operation::kUnion ? "Union Models" : "Subtract Models",
+                             error);
 }
 
 void RightClickMenu::disableActions() {
@@ -421,6 +528,9 @@ void RightClickMenu::disableActions() {
     m_enable_modifier_action->setEnabled(can_enable);
     m_disable_modifier_action->setEnabled(can_disable);
     m_delete_keep_children_action->setEnabled(!m_selected_items.isEmpty());
+    m_switch_to_reference_action->setEnabled(!m_selected_items.isEmpty());
+    m_show_model_action->setEnabled(!m_selected_items.isEmpty());
+    m_show_model_action->setChecked(!m_selected_items.isEmpty() && m_selected_items.first()->isVisible());
 
     if (!m_selected_items.empty()) {
         bool enable_all   = false;
@@ -454,6 +564,12 @@ void RightClickMenu::disableActions() {
                     m_switch_to_build_action->setDisabled(false);
                     m_switch_to_clipper_action->setDisabled(false);
                     m_switch_to_setting_action->setDisabled(true);
+                    break;
+                case (kReference):
+                    m_switch_to_build_action->setDisabled(false);
+                    m_switch_to_clipper_action->setDisabled(false);
+                    m_switch_to_setting_action->setDisabled(false);
+                    m_switch_to_reference_action->setDisabled(true);
                     break;
             }
         }

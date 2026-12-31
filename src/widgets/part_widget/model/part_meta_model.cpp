@@ -128,6 +128,44 @@ class HierarchyUndoCommand : public QUndoCommand {
     QList<PartMetaModel::HierarchyState> m_after;
 };
 
+class BooleanUndoCommand : public QUndoCommand {
+   public:
+    BooleanUndoCommand(QSharedPointer<PartMetaModel> model, const QList<QSharedPointer<PartMetaItem>>& operands,
+                       QSharedPointer<PartMetaItem> result, MeshBoolean::Operation operation)
+        : QUndoCommand(operation == MeshBoolean::Operation::kUnion ? "Union models" : "Subtract models"),
+          m_model(model),
+          m_result(result) {
+        for (const auto& item : model->items()) m_selection[item] = item->isSelected();
+        for (const auto& item : operands) m_types[item] = item->meshType();
+    }
+
+    void undo() override {
+        if (auto model = m_model.toStrongRef()) {
+            model->removeItem(m_result);
+            for (auto it = m_types.cbegin(); it != m_types.cend(); ++it) it.key()->setMeshType(it.value());
+            for (const auto& item : model->items()) item->setSelected(m_selection.value(item));
+        }
+    }
+
+    void redo() override {
+        if (auto model = m_model.toStrongRef()) {
+            for (auto it = m_types.cbegin(); it != m_types.cend(); ++it) {
+                if (it.value() == MeshType::kBuild) it.key()->setMeshType(MeshType::kReference);
+            }
+            CSM->addPart(m_result->part(), false);
+            m_result->part()->rootMesh()->setName(m_result->part()->name());
+            model->addItem(m_result);
+            for (const auto& item : model->items()) item->setSelected(item == m_result);
+        }
+    }
+
+   private:
+    QWeakPointer<PartMetaModel> m_model;
+    QSharedPointer<PartMetaItem> m_result;
+    QMap<QSharedPointer<PartMetaItem>, MeshType> m_types;
+    QMap<QSharedPointer<PartMetaItem>, bool> m_selection;
+};
+
 PartMetaModel::PartMetaModel() {
     // NOP
 }
@@ -254,6 +292,94 @@ void PartMetaModel::setUndoStack(QUndoStack* stack) {
 
 bool PartMetaModel::hierarchyChangeInProgress() const {
     return m_changing_hierarchy;
+}
+
+QSharedPointer<PartMetaItem> PartMetaModel::booleanItems(const QList<QSharedPointer<PartMetaItem>>& items,
+                                                         QSharedPointer<PartMetaItem> target,
+                                                         MeshBoolean::Operation operation, QString* error) {
+    const auto input = prepareBooleanItems(items, target, error);
+    if (input.meshes.isEmpty()) return nullptr;
+    auto mesh = MeshBoolean::compute(input.meshes, operation, error);
+    return finishBooleanItems(input, operation, mesh, error);
+}
+
+PartMetaModel::BooleanInput PartMetaModel::prepareBooleanItems(const QList<QSharedPointer<PartMetaItem>>& items,
+                                                               QSharedPointer<PartMetaItem> target, QString* error) {
+    if (error) error->clear();
+    const auto fail = [error](const QString& message) -> BooleanInput {
+        if (error) *error = message;
+        return {};
+    };
+    if (target.isNull() || !items.contains(target)) return fail("Choose a target from the selected models.");
+
+    QList<QSharedPointer<PartMetaItem>> operands {target};
+    for (const auto& item : items) {
+        if (!operands.contains(item)) operands.append(item);
+    }
+    if (operands.size() < 2) return fail("Select at least two build or reference models.");
+
+    QVector<MeshBoolean::Operand> meshes;
+    QVector<QSharedPointer<ClosedMesh>> sources;
+    QVector<QMatrix4x4> transforms;
+    for (const auto& item : operands) {
+        if (item.isNull() || !m_pointer_lookup.contains(item->part()))
+            return fail("A selected model is no longer available.");
+        if (item->meshType() != MeshType::kBuild && item->meshType() != MeshType::kReference)
+            return fail("Boolean operations require build or reference models.");
+        if (!item->part()->subMeshes().isEmpty())
+            return fail("Boolean operations require models without submeshes: " + item->part()->name());
+        auto source = item->part()->rootMesh().dynamicCast<ClosedMesh>();
+        if (source.isNull()) return fail("Boolean operations require closed models: " + item->part()->name());
+        sources.append(source);
+        transforms.append(item->transformation());
+        auto transform = item->transformation();
+        for (int axis = 0; axis < 3; ++axis) transform(axis, 3) *= Constants::OpenGL::kViewToObject;
+        meshes.append({source->originalVertices(), source->originalFaces(), transform});
+    }
+
+    return {operands, target, meshes, sources, transforms};
+}
+
+QSharedPointer<PartMetaItem> PartMetaModel::finishBooleanItems(const BooleanInput& input,
+                                                               MeshBoolean::Operation operation,
+                                                               QSharedPointer<ClosedMesh> mesh, QString* error) {
+    if (mesh.isNull()) return nullptr;
+    for (qsizetype index = 0; index < input.items.size(); ++index) {
+        const auto item = input.items[index];
+        if (!m_pointer_lookup.contains(item->part()) || item->part()->rootMesh() != input.sources[index] ||
+            item->transformation() != input.transforms[index]) {
+            if (error) *error = "A selected model changed while the boolean operation was running. Please retry.";
+            return nullptr;
+        }
+    }
+    const auto target = input.target;
+    const auto center = mesh->centroid().toQVector3D();
+    mesh->center();
+    QMatrix4x4 transform;
+    transform.translate(center);
+    mesh->setTransformation(transform);
+    mesh->setGenType(MeshGeneratorType::kBoolean);
+    mesh->setType(MeshType::kBuild);
+    mesh->setName(target->part()->name() + (operation == MeshBoolean::Operation::kUnion ? "_union" : "_subtract"));
+
+    auto part = QSharedPointer<Part>::create(target->part());
+    part->setRootMesh(mesh);
+    part->clearSubMeshes();
+    part->setName(mesh->name());
+    part->setSourceFile(QString());
+    part->setMeshType(MeshType::kBuild);
+    part->setVisible(true);
+    auto result = QSharedPointer<PartMetaItem>::create(part);
+    for (int axis = 0; axis < 3; ++axis) transform(axis, 3) *= Constants::OpenGL::kObjectToView;
+    result->setTransformation(transform);
+
+    if (m_undo_stack)
+        m_undo_stack->push(new BooleanUndoCommand(sharedFromThis(), input.items, result, operation));
+    else {
+        BooleanUndoCommand command(sharedFromThis(), input.items, result, operation);
+        command.redo();
+    }
+    return result;
 }
 
 QList<PartMetaModel::HierarchyState> PartMetaModel::hierarchyState(const QList<QSharedPointer<PartMetaItem>>& items) {

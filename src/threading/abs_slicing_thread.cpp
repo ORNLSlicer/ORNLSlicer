@@ -355,7 +355,8 @@ void AbstractSlicingThread::writeGCodeSetup() {
     bool has_part_bounds = false;
 
     for (QSharedPointer<Part> curr_part : CSM->parts()) {
-        if (curr_part->rootMesh()->type() == MeshType::kClipping)  // Skip parts that were used for clipping
+        if (curr_part->rootMesh()->type() == MeshType::kClipping ||
+            curr_part->rootMesh()->type() == MeshType::kReference)
             continue;
 
         minimum_x       = std::min(minimum_x, curr_part->rootMesh()->min().x());

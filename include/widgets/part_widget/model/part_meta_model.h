@@ -9,6 +9,7 @@
 #include <qsharedpointer.h>
 #include <qtmetamacros.h>
 
+#include "geometry/mesh/mesh_boolean.h"
 #include "widgets/part_widget/model/part_meta_item.h"
 
 namespace ORNL {
@@ -72,6 +73,26 @@ class PartMetaModel : public QObject, public QEnableSharedFromThis<PartMetaModel
     void deleteItems(QList<QSharedPointer<PartMetaItem>> items, bool delete_children);
     void setModifiersEnabled(QList<QSharedPointer<PartMetaItem>> items, bool enabled);
     bool hierarchyChangeInProgress() const;
+
+    //! \brief Creates a build mesh and retains selected build operands as references. Target is the subtraction
+    //! subject.
+    QSharedPointer<PartMetaItem> booleanItems(const QList<QSharedPointer<PartMetaItem>>& items,
+                                              QSharedPointer<PartMetaItem> target, MeshBoolean::Operation operation,
+                                              QString* error = nullptr);
+
+    struct BooleanInput {
+        QList<QSharedPointer<PartMetaItem>> items;
+        QSharedPointer<PartMetaItem> target;
+        QVector<MeshBoolean::Operand> meshes;
+        QVector<QSharedPointer<ClosedMesh>> sources;
+        QVector<QMatrix4x4> transforms;
+    };
+    //! \brief Snapshot operands on the UI thread before handing their mesh copies to a worker.
+    BooleanInput prepareBooleanItems(const QList<QSharedPointer<PartMetaItem>>& items,
+                                     QSharedPointer<PartMetaItem> target, QString* error);
+    //! \brief Commit a successful worker result on the UI thread as one undoable operation.
+    QSharedPointer<PartMetaItem> finishBooleanItems(const BooleanInput& input, MeshBoolean::Operation operation,
+                                                    QSharedPointer<ClosedMesh> mesh, QString* error);
 
    signals:
     //! \brief Signal that an item was added.

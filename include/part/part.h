@@ -67,6 +67,15 @@ class Part : public QEnableSharedFromThis<Part> {
         m_mesh_type = mt;
     }
 
+    //! \brief Whether this model is displayed in the model and toolpath views.
+    bool isVisible() const {
+        return m_visible;
+    }
+
+    void setVisible(bool visible) {
+        m_visible = visible;
+    }
+
     //! \brief Get name of this part.
     inline QString name() {
         return m_name;
@@ -347,5 +356,6 @@ class Part : public QEnableSharedFromThis<Part> {
 
     //! \brief Mesh type mode, defaults to build
     MeshType m_mesh_type = MeshType::kBuild;
+    bool m_visible       = true;
 };
 }  // namespace ORNL

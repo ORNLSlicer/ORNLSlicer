@@ -61,6 +61,10 @@ class MeshBase {
     //! \return a vector of the original faces.
     const QVector<MeshFace> originalFaces();
 
+    //! \brief Source geometry before alignment and live transformations, used to persist generated meshes.
+    const QVector<MeshVertex>& sourceVertices() const;
+    const QVector<MeshFace>& sourceFaces() const;
+
     //! \brief centers this mesh about its-self
     virtual void center() = 0;
 
