@@ -77,6 +77,15 @@ bool isFinitePoint(const QVector3D& point) {
 PartView::PartView(QSharedPointer<SettingsBase> sb) {
     m_menu = new RightClickMenu(this);
     m_sb   = sb;
+    QObject::connect(PreferencesManager::getInstance().get(), &PreferencesManager::visualizationColorsChanged, this,
+                     [this]() {
+                         if (m_printer) {
+                             this->makeCurrent();
+                             m_printer->updateOptimizationColors();
+                             this->doneCurrent();
+                             this->update();
+                         }
+                     });
 }
 
 void PartView::setModel(QSharedPointer<PartMetaModel> m) {
@@ -856,6 +865,7 @@ void PartView::handleRightRelease(QPointF mouse_ndc_pos, QPointF global_pos) {
 
 void PartView::handleMouseMove(QPointF mouse_ndc_pos) {
     if (m_state.measuring) {
+        this->setToolTip(QString());
         if (!m_state.highlighted_part.isNull()) {
             m_state.highlighted_part->unhighlight();
             m_state.highlighted_part.reset();
@@ -869,6 +879,7 @@ void PartView::handleMouseMove(QPointF mouse_ndc_pos) {
 
     auto picked_seam = m_printer->pickOptimizationPoint(this->projectionMatrix(), this->viewMatrix(), mouse_ndc_pos);
     if (picked_seam.isValid()) {
+        this->setToolTip(picked_seam.tooltip);
         if (!m_state.highlighted_part.isNull()) {
             m_state.highlighted_part->unhighlight();
             m_state.highlighted_part.reset();
@@ -879,6 +890,7 @@ void PartView::handleMouseMove(QPointF mouse_ndc_pos) {
         return;
     }
 
+    this->setToolTip(QString());
     auto picked_part = this->pickPart(mouse_ndc_pos, m_part_objects);
 
     QCursor c = QCursor(Qt::ArrowCursor);

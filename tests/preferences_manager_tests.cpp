@@ -19,6 +19,34 @@ int main(int argc, char* argv[]) {
 
     QSharedPointer<ORNL::PreferencesManager> preferences = ORNL::PreferencesManager::getInstance();
 
+    const QString colors_path = temp_dir.filePath("optimization-colors.preferences");
+    const auto marker_colors  = {ORNL::VisualizationColors::kCustomIslandPoint,
+                                 ORNL::VisualizationColors::kCustomPathPoint, ORNL::VisualizationColors::kCustomPoint,
+                                 ORNL::VisualizationColors::kSecondCustomPoint};
+    const QColor custom_color(210, 70, 130);
+    for (auto color : marker_colors) {
+        preferences->setVisualizationColor(ORNL::VisualizationColorsName(color), custom_color);
+    }
+    preferences->exportPreferences(colors_path);
+    for (auto color : marker_colors) preferences->revertVisualizationColor(ORNL::VisualizationColorsName(color));
+    int color_notifications     = 0;
+    const auto color_connection = QObject::connect(
+        preferences.get(), &ORNL::PreferencesManager::visualizationColorsChanged, [&]() { ++color_notifications; });
+    preferences->importPreferences(colors_path);
+    QObject::disconnect(color_connection);
+    if (!ORNL::Testing::expect(color_notifications == 1, "Importing preferences should refresh visible marker colors."))
+        return EXIT_FAILURE;
+    for (auto color : marker_colors) {
+        const QString name = ORNL::VisualizationColorsName(color);
+        if (!ORNL::Testing::expect(preferences->getVisualizationColor(color) == custom_color,
+                                   "Optimization marker colors should survive preferences export/import."))
+            return EXIT_FAILURE;
+        preferences->revertVisualizationColor(name);
+        if (!ORNL::Testing::expect(preferences->isDefaultVisualizationColor(name),
+                                   "Optimization marker colors should reset to their defaults."))
+            return EXIT_FAILURE;
+    }
+
     const QString theme_path = temp_dir.path() + "/theme.preferences";
     for (int value : {0, 1}) {
         const QString theme_name = value == 0 ? "Light Mode" : "Dark Mode";

@@ -843,6 +843,10 @@ enum class VisualizationColors {
     kHelicalInset,
     kHelicalInfill,
     kConnection,
+    kCustomIslandPoint,
+    kCustomPathPoint,
+    kCustomPoint,
+    kSecondCustomPoint,
 
     Length
 };
@@ -891,6 +895,10 @@ VisualizationColorDefinitions() {
             {VisualizationColors::kHelicalInset, "HelicalInset", QColor(0, 204, 255, 255)},
             {VisualizationColors::kHelicalInfill, "HelicalInfill", QColor(0, 255, 0, 255)},
             {VisualizationColors::kConnection, "Connection", QColor(0, 250, 154, 255)},
+            {VisualizationColors::kCustomIslandPoint, "Custom Island Point", QColor(0, 0, 255, 255)},
+            {VisualizationColors::kCustomPathPoint, "Custom Path Point", QColor(0, 128, 0, 255)},
+            {VisualizationColors::kCustomPoint, "Custom Point", QColor(0, 204, 255, 255)},
+            {VisualizationColors::kSecondCustomPoint, "Second Custom Point", QColor(0, 255, 0, 255)},
         }};
 
     return definitions;

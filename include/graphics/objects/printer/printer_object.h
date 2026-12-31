@@ -30,6 +30,7 @@ class PrinterObject : public GraphicsObject {
         QSharedPointer<GraphicsObject> guide;
         QString x_setting;
         QString y_setting;
+        QString tooltip;
 
         bool isValid() const {
             return !object.isNull();
@@ -49,6 +50,9 @@ class PrinterObject : public GraphicsObject {
 
     //! \brief Shows or hides seams.
     void setSeamsHidden(bool hide);
+
+    //! \brief Applies the current preference colors to optimization markers and guides.
+    void updateOptimizationColors();
 
     //! \brief Picks an optimization point graphic under the cursor.
     //! \param projection: View projection matrix.
